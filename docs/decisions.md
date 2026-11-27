@@ -1,0 +1,122 @@
+# Decisions
+
+Architecture decisions for the rebuild: what was chosen, why, and what was given up. Newest at the bottom. A decision is changed by adding a new entry, not by editing an old one.
+
+## 1. Stack: Postgres + FastAPI + React, on one AWS server
+
+**Chosen:** Postgres (with pgvector later), Python + FastAPI, React + Vite, one EC2 server running Docker Compose, and Amazon SES for email.
+
+**Why:**
+- The data is relational.
+- Python is strongest for the AI and page-reading features.
+- FastAPI is small and explicit, so every route can be understood.
+- React suits a highly interactive 500-row table.
+- One server fits the $20–30/month budget.
+
+**Given up:** Django's built-in sign-in, admin and ORM (more "magic" than the learning goal allows), and hosted backends like Supabase or Firebase (they hide the backend and tie the future app to a vendor).
+
+## 2. Database access: raw SQL with psycopg 3
+
+**Chosen:** raw SQL through psycopg 3 (not psycopg2, and not SQLAlchemy).
+
+**Rules:**
+- All SQL lives in a repository layer, never in routes.
+- Values always go through placeholders, never formatted into the SQL string.
+- Dynamic filters and sorting are built with `psycopg.sql`.
+- Rows come back as typed objects through row factories.
+
+**Why:** the app needs about 30 queries, and keeping them visible makes every one understandable and easy to debug. psycopg 3 removes the old pain points: boilerplate (row factories), unsafe dynamic SQL (`psycopg.sql`), and connection handling (built-in pool).
+
+**Given up:** SQLAlchemy's query builder and auto-generated migrations. Because SQL is kept in one layer, switching later is still possible, one file at a time.
+
+## 3. Migrations: our own small runner, plain SQL, forward-only
+
+**Chosen:** numbered plain-SQL files (`001_*.sql`, `002_*.sql`, …) applied in order by a small runner of our own, which records each one in a `schema_migrations` table.
+
+**Safety rules:**
+- Each migration runs in its own transaction, so a failure leaves no half-applied change.
+- A checksum of each applied file is stored, and the app refuses to start if an applied file was edited.
+- A Postgres advisory lock lets only one process run migrations at a time.
+- Migrations are forward-only. A mistake is undone with a new migration, and disasters are covered by tested backups.
+- Tests build their database with the same runner.
+
+**Why:** migrations stay pure SQL (matching decision 2), the runner adds no dependencies, and it's small enough to understand and test completely.
+
+**Given up:** Alembic (it needs SQLAlchemy, and without table classes its auto-generation is lost) and third-party SQL tools (one more thing to learn and trust). There is also no downgrade command.
+
+## 4. Sign-in: server-side sessions in a cookie
+
+**Chosen:** one approach only. Signing in creates a row in a `sessions` table, and the browser holds the session ID in a cookie.
+
+**Rules:**
+- Passwords are hashed with Argon2id.
+- The session ID is 32 random bytes, and only its SHA-256 hash is stored.
+- The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`. It lasts 30 days with "keep me signed in", otherwise until the browser closes.
+- Every request that changes data (POST, PATCH, DELETE) has its `Origin` header checked, which protects against CSRF.
+- Every query is filtered by the signed-in user's ID, and tests prove that one user can't reach another's data.
+- Rate limits on failed sign-ins are stored in Postgres.
+- Email verification and password reset use single-use, expiring, hashed tokens.
+- The sign-in code is written by us, not taken from a library.
+
+**Why:**
+- Sign-out and "end all sessions" work instantly, because deleting the row ends the session.
+- Scripts in the page can't read the cookie.
+- It's one simple mechanism instead of the old app's two.
+- The frontend and API share one domain, so there's no CORS setup.
+
+**Given up:** stateless JWTs (they can't be revoked without rebuilding sessions anyway) and hosted sign-in services (they hide the most important code and tie the app to a vendor). Each request costs one database lookup.
+
+**Later:** tokens for native apps or the future app, and Google sign-in, can be added as extra ways to *start* a session. The sessions table stays the single source of truth.
+
+## 5. Email pipeline: a Postgres outbox, a worker, and Amazon SES
+
+**Chosen:** reminders and emails are rows in Postgres. A separate worker process checks every few seconds: it turns due reminders into emails, sends pending emails through Amazon SES, and retries failures.
+
+**Rules:**
+- Every email goes through the outbox: reminders, verification and password resets.
+- A unique constraint allows one email per reminder, so a reminder can't be sent twice.
+- Default reminders: 48 hours before and the morning of each dated event. Times are stored with time zones, and each user has a time zone.
+- Retries back off (1 min, 5 min, 30 min, 2 h). After the last one, the email is marked `failed` and shown to the user in the app, so no reminder fails silently.
+- Development and tests use a console sender that only logs. SES is used in production only.
+- Handling bounces and complaints through SES notifications is added later.
+
+**Why:**
+- A crash or restart loses nothing, because pending work is in the database.
+- It adds no new infrastructure beyond one small container.
+- SES costs about $0 at this volume, and the app is already on AWS.
+
+**Given up:** Celery or RQ with Redis (an extra service for a few emails a day), an in-process scheduler (loses jobs on restart and duplicates them across processes), AWS Lambda (logic split across services, harder to run locally), and Resend or Postmark (another vendor, and Postmark costs about $15/month). The worker is our own code to write and test, and SES needs a one-time DNS and sandbox setup.
+
+## 6. Frontend language: TypeScript, kept simple
+
+**Chosen:** TypeScript with `strict` mode on.
+
+**Rules:**
+- API types are generated from the backend's OpenAPI description with `openapi-typescript`, never written by hand.
+- Only plain types are used: object shapes, unions and component props, with no advanced generics or type tricks.
+- `npm run typecheck` runs in CI.
+
+**Why:**
+- Mistakes like typos, `null` values and renamed fields are caught while typing instead of when the page breaks.
+- The frontend can't quietly drift out of sync with the API.
+- The types document what each value looks like.
+- It's the expected standard for React work.
+
+**Given up:** the simplicity of plain JavaScript, and JSDoc type comments (clumsier and less common). There's a learning curve, and Jordan plans a short intro course.
+
+## 7. Repo layout and tooling
+
+**Chosen:**
+- **Monorepo:** `backend/`, `frontend/`, `deploy/` and `docs/` in one repository.
+- **Backend organized by feature:** `auth/`, `searches/`, `applications/`, `email/`, each with its own `routes.py`, `repository.py` and `schemas.py`. A `service.py` is added only where there's logic beyond SQL.
+- **Python:** `uv` (Python version, virtual environment, lockfile), Ruff (lint and format), mypy (type check), and pytest against a real Postgres in Docker.
+- **Frontend:** Vite + React + TypeScript, ESLint + Prettier, and Vitest + Testing Library for key logic.
+- **CI on every push and PR:** lint, typecheck and tests for both sides, plus a check that the generated API types are up to date.
+- **Git:** `main` is protected. Work happens on `feat/*` branches through small PRs that Jordan reviews and approves.
+
+**Why:**
+- Feature folders keep everything about one feature in one place, which matches building in vertical slices and lets the future app reuse whole folders.
+- The uv lockfile makes every machine and CI use exactly the same versions.
+- ESLint + Prettier is the standard, with React-specific rules (such as the hooks rules).
+
+**Given up:** layer folders (the old app's layout, where one feature is spread over three folders), pip with `requirements.txt` (no lock on indirect dependencies), and Biome or oxlint (fewer React rules, less common).
