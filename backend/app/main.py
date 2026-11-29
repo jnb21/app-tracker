@@ -11,12 +11,15 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
+from app.migrate import migrate
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Runs once: opens the pool before the first request, closes it on shutdown."""
-    app.state.pool = open_pool(str(get_settings().database_url))
+    """Runs once at startup (migrate, then open the pool) and once at shutdown (close it)."""
+    database_url = str(get_settings().database_url)
+    migrate(database_url)  # refuses to start if a migration fails or was edited
+    app.state.pool = open_pool(database_url)
     try:
         yield
     finally:
