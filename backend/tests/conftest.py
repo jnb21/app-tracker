@@ -3,12 +3,14 @@
 import os
 from collections.abc import Iterator
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config import ENV_FILE, get_settings
+from app.migrate import migrate
 
 
 class TestDatabaseSettings(BaseSettings):
@@ -38,3 +40,17 @@ def client() -> Iterator[TestClient]:
 
     with TestClient(app) as test_client:  # "with" runs the lifespan: the pool opens and closes
         yield test_client
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_database() -> None:
+    """Bring the test database up to date once, before the first test."""
+    migrate(str(test_db_url))
+
+
+@pytest.fixture
+def db() -> Iterator[psycopg.Connection[tuple[object, ...]]]:
+    """A connection whose changes are all rolled back after the test, leaving no data behind."""
+    with psycopg.connect(str(test_db_url)) as conn:
+        yield conn
+        conn.rollback()
