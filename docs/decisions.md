@@ -112,7 +112,8 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - **Python:** `uv` (Python version, virtual environment, lockfile), Ruff (lint and format), mypy (type check), and pytest against a real Postgres in Docker.
 - **Frontend:** Vite + React + TypeScript, ESLint + Prettier, and Vitest + Testing Library for key logic.
 - **CI on every push and PR:** lint, typecheck and tests for both sides, plus a check that the generated API types are up to date.
-- **Git:** `main` is protected. Work happens on `feat/*` branches through small PRs that Jordan reviews and approves.
+- **Git:** every change, not just big ones, goes through a small, short-lived branch and a PR that Jordan reviews before merging. Merged branches are deleted. Branch prefixes: `feat/` (new feature), `fix/` (bug fix), `docs/` (documentation), `chore/` (tooling and setup).
+- **Python environment:** uv creates and manages `backend/.venv` (git-ignored). `uv.lock` is committed, so every machine and CI install the same versions.
 
 **Why:**
 - Feature folders keep everything about one feature in one place, which matches building in vertical slices and lets the future app reuse whole folders.
