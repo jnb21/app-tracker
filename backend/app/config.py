@@ -1,15 +1,20 @@
 """Settings read from environment variables, checked once at startup."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The repo root's .env, shared with compose.yaml. In production there is no file:
+# the values come from real environment variables.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="APPTRACKER_",
-        env_file=".env",
+        env_file=ENV_FILE,
         extra="ignore",
     )
 
