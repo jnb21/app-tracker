@@ -1,17 +1,42 @@
 """Creates the FastAPI app. Each feature's routes are mounted here."""
 
-from typing import Literal
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
 
-from fastapi import FastAPI
+import psycopg
+from fastapi import Depends, FastAPI, Response
+from psycopg_pool import PoolTimeout
 from pydantic import BaseModel
 
-app = FastAPI(title="App Tracker API")
+from app.config import get_settings
+from app.db import Pool, get_pool, open_pool
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Runs once: opens the pool before the first request, closes it on shutdown."""
+    app.state.pool = open_pool(str(get_settings().database_url))
+    try:
+        yield
+    finally:
+        app.state.pool.close()
+
+
+app = FastAPI(title="App Tracker API", lifespan=lifespan)
 
 
 class HealthResponse(BaseModel):
-    status: Literal["ok"]
+    status: Literal["ok", "unavailable"]
+    database: Literal["ok", "unreachable"]
 
 
 @app.get("/api/health")
-def health() -> HealthResponse:
-    return HealthResponse(status="ok")
+def health(pool: Annotated[Pool, Depends(get_pool)], response: Response) -> HealthResponse:
+    try:
+        with pool.connection(timeout=2) as conn:
+            conn.execute("SELECT 1")
+    except psycopg.Error, PoolTimeout:
+        response.status_code = 503
+        return HealthResponse(status="unavailable", database="unreachable")
+    return HealthResponse(status="ok", database="ok")
