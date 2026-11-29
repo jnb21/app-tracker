@@ -40,3 +40,14 @@ uv run mypy app tests         # types
 | Open a SQL shell | `docker compose exec db psql -U apptracker -d apptracker` |
 | Databases | `apptracker` for development, `apptracker_test` for tests (tests empty it) |
 | Wipe all local data | `docker compose down -v`, which deletes the volume. Data is gone for good. |
+
+## Migrations
+
+The schema is built from the numbered SQL files in `backend/app/migrations/` (rules in that folder's README).
+The API applies new ones automatically at startup. To run them by hand, from `backend/`:
+
+```bash
+uv run python -m app.migrate
+```
+
+The applied ones are recorded in the `schema_migrations` table, with a checksum of each file. **Never edit a migration that has run**: the app refuses to start if one changed. Add a new migration instead.
