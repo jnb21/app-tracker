@@ -32,6 +32,8 @@ uv run ruff format --check .  # formatting
 uv run mypy app tests         # types
 ```
 
+GitHub Actions runs these same checks, against a fresh Postgres, on every pull request and every push to `main` (`.github/workflows/ci.yml`).
+
 ## Database
 
 | | |
