@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
+from app.errors import register_error_handlers
 from app.migrate import migrate
 
 
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="App Tracker API", lifespan=lifespan)
+register_error_handlers(app)
 
 
 class HealthResponse(BaseModel):

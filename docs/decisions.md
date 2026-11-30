@@ -121,3 +121,29 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - ESLint + Prettier is the standard, with React-specific rules (such as the hooks rules).
 
 **Given up:** layer folders (the old app's layout, where one feature is spread over three folders), pip with `requirements.txt` (no lock on indirect dependencies), and Biome or oxlint (fewer React rules, less common).
+
+## 8. Moving from the old app: build locally, rehearse, then one planned cutover
+
+**Chosen:**
+1. **Build** everything locally. The old app on apptracker.fyi keeps running untouched.
+2. **Rehearse** the data move on a copy of the old database, restored from its nightly S3 backup, with a one-time conversion script (old `seasons` → `searches`, `applications` → `applications`, `stage_events` → `stage_changes`, `notes` → `notes`, `users` → `users`). Old sessions, tokens and AI tables aren't carried over.
+3. **Preview** the new app next to the old one, on its own address and database.
+4. **Cut over** in one short, planned window: stop the old app, back it up, convert, point apptracker.fyi at the new app, check.
+5. **Keep** the old data and backup for a few weeks so a switch back is possible, then archive the old repo.
+
+**Passwords:** the old app hashed with bcrypt. Migrated users keep their passwords: sign-in verifies a legacy bcrypt hash once, then immediately re-hashes the password with Argon2id. The `bcrypt` dependency can be removed once every migrated user has signed in.
+
+**Why:** the old app stays usable during the whole rebuild. AWS is touched as little and as late as possible, and never in a way that risks the old app before the cutover. Users (Jordan and a few testers) aren't locked out or forced to reset their passwords.
+
+**Given up:** a forced password reset for migrated users (simpler code, but worse for users, and it depends on email working first), and starting with fresh accounts (loses the testers' data).
+
+## 9. Account security rules
+
+**Chosen:**
+- **Passwords:** 12 to 128 characters, with no composition rules (no "one uppercase, one digit, one symbol"). The most common passwords are rejected. Any characters are allowed, including spaces, so passphrases work. The rules apply when a password is set, never at sign-in.
+- **No account enumeration:** responses never reveal whether an email has an account. Sign-in always says "Email or password is incorrect", and checks a dummy hash when the email is unknown, so timing doesn't reveal it either. Sign-up with an existing email gives the same response as success, and emails that address instead ("someone tried to create an account with your email").
+- **One error format:** every API error is `{"error": {"code": "...", "message": "..."}}`. Unexpected errors return a generic 500 and never expose internal details. A database that can't be reached returns 503.
+
+**Why:** these follow current NIST guidance (length beats composition rules, which push people toward `Password1!`) and standard practice against account enumeration. One error format lets the frontend handle every error the same way.
+
+**Given up:** character-type rules (weaker in practice), and friendlier messages like "no account with this email" (they reveal who has an account).
