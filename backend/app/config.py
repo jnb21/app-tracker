@@ -21,6 +21,9 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "test", "production"] = "development"
     database_url: PostgresDsn
+    # The address the browser app is served from. Requests that change data must come from it
+    # (the Origin check against CSRF, decision 4). Production: https://apptracker.fyi
+    public_origin: str = "http://localhost:5173"
 
 
 @lru_cache
