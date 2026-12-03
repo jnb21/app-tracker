@@ -13,12 +13,14 @@ from app.db import one
 from app.errors import ApiError
 
 VERIFY_LINK_LIFETIME = "48 hours"
+VERIFY_LINKS_PER_HOUR = 3
 
 
 @dataclass(frozen=True)
 class Account:
     id: int
     email: str
+    password_hash: str
     email_verified_at: datetime | None
     deletion_requested_at: datetime | None
 
@@ -46,7 +48,7 @@ def check_time_zone(name: str) -> str:
 def find_account(conn: Connection[TupleRow], email: str) -> Account | None:
     with conn.cursor(row_factory=class_row(Account)) as cur:
         return cur.execute(
-            "SELECT id, email, email_verified_at, deletion_requested_at "
+            "SELECT id, email, password_hash, email_verified_at, deletion_requested_at "
             "FROM users WHERE email = %s",
             (email,),
         ).fetchone()
@@ -119,3 +121,29 @@ def use_verify_token(conn: Connection[TupleRow], token: str) -> int | None:
         (row[0],),
     )
     return int(row[0])
+
+
+def replace_password_hash(conn: Connection[TupleRow], user_id: int, password_hash: str) -> None:
+    """Store a stronger hash of the same password (the bcrypt → Argon2id upgrade, decision 8)."""
+    conn.execute(
+        "UPDATE users SET password_hash = %s, updated_at = now() WHERE id = %s",
+        (password_hash, user_id),
+    )
+
+
+def can_send_verify_email(conn: Connection[TupleRow], user_id: int) -> bool:
+    """At most VERIFY_LINKS_PER_HOUR confirmation emails per hour, so no inbox gets flooded.
+
+    Counted in the outbox, because old tokens are deleted whenever a new link is made.
+    """
+    row = one(
+        conn.execute(
+            """
+            SELECT count(*) FROM email_outbox
+            WHERE user_id = %s AND template = 'verify_email'
+              AND created_at > now() - interval '1 hour'
+            """,
+            (user_id,),
+        ).fetchone()
+    )
+    return int(row[0]) < VERIFY_LINKS_PER_HOUR
