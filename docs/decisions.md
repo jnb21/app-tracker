@@ -147,3 +147,14 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 **Why:** these follow current NIST guidance (length beats composition rules, which push people toward `Password1!`) and standard practice against account enumeration. One error format lets the frontend handle every error the same way.
 
 **Given up:** character-type rules (weaker in practice), and friendlier messages like "no account with this email" (they reveal who has an account).
+
+## 10. Sign-up confirms the email before the account can be used
+
+**Chosen:** sign-up always answers "Check your inbox to confirm your email", whatever the address. The link in that email confirms the address and signs the user in. Sign-in refuses accounts that aren't confirmed yet.
+- **New email:** create the user (unconfirmed) and send the confirmation link.
+- **Existing unconfirmed email:** replace its password with the new one and send a fresh link. Whoever controls the inbox wins.
+- **Existing confirmed email:** change nothing, and send that inbox "someone tried to create an account with your email".
+
+**Why:** decision 9 promises that sign-up doesn't reveal who has an account, and an instant sign-in can't keep that promise (a new email lands in the app, an existing one can't). Confirming first also blocks *pre-account hijacking* (someone signing up with your address before you do), and it means reminder emails only ever go to inboxes their owners control.
+
+**Given up:** an instant sign-in at sign-up. There's one extra step, once per account. Sign-up is limited to 20 per hour per network.

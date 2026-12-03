@@ -53,7 +53,10 @@ def client() -> Iterator[TestClient]:
 
     # https, because the session cookie is Secure and is never sent over plain http.
     # "with" runs the lifespan: the pool opens and closes.
-    with TestClient(app, base_url="https://testserver") as test_client:
+    # client=: requests appear to come from this address (rate limits need a real IP).
+    with TestClient(
+        app, base_url="https://testserver", client=("203.0.113.7", 50000)
+    ) as test_client:
         yield test_client
     with psycopg.connect(str(test_db_url)) as conn:
         conn.execute(EMPTY_DATA_TABLES)
