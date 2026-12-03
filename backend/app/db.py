@@ -29,3 +29,13 @@ def get_db(request: Request) -> Iterator[Connection[TupleRow]]:
     """
     with get_pool(request).connection() as conn:
         yield conn
+
+
+def one[T](row: T | None) -> T:
+    """The row of a query that always returns one (INSERT … RETURNING, an aggregate).
+
+    Fails loudly if it somehow didn't, instead of carrying a None further.
+    """
+    if row is None:
+        raise RuntimeError("expected the query to return a row, but it returned none")
+    return row

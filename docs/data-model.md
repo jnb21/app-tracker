@@ -465,7 +465,7 @@ CREATE INDEX reminders_app ON reminders (application_id);
 **What it's for:** every email the app sends, as a row (decision 5, step ③). The API never calls SES itself: it only inserts rows, and the worker is the only code that sends.
 
 **Who inserts:**
-- **The API:** verification, password reset, email-change link and notice, deletion notice.
+- **The API:** verification, sign-up attempts on an existing account (`signup_attempt`, added by migration 012), password reset, email-change link and notice, deletion notice.
 - **The worker:** reminders (from step ②), and full-time follow-ups later.
 
 **③ Send:** one transaction per email. The worker claims a due `pending` row with `FOR UPDATE SKIP LOCKED`, renders its template, calls SES, then marks it `sent` (storing the SES message ID and clearing `params`), all before committing. A crash rolls back the transaction, so the row is `pending` again and gets retried. That means at least once, and never a silent loss. The lock is held during the SES call, which is acceptable at this volume.
