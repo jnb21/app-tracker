@@ -6,6 +6,7 @@ from collections.abc import Iterator
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -31,15 +32,31 @@ if not test_db_name.endswith("_test"):
 
 os.environ["APPTRACKER_DATABASE_URL"] = str(test_db_url)
 os.environ["APPTRACKER_ENVIRONMENT"] = "test"
+os.environ["APPTRACKER_PUBLIC_ORIGIN"] = "https://testserver"
 get_settings.cache_clear()
+
+
+# Every table except schema_migrations, emptied after each test that commits through the app.
+DATA_TABLES = (
+    "users", "sessions", "auth_tokens", "rate_limit_events", "searches", "applications",
+    "stage_changes", "notes", "events", "reminders", "email_outbox",
+)  # fmt: skip
+EMPTY_DATA_TABLES = sql.SQL("TRUNCATE {} RESTART IDENTITY CASCADE").format(
+    sql.SQL(", ").join(map(sql.Identifier, DATA_TABLES))
+)
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
+    """The real app. Requests commit, so every data table is emptied after the test."""
     from app.main import app
 
-    with TestClient(app) as test_client:  # "with" runs the lifespan: the pool opens and closes
+    # https, because the session cookie is Secure and is never sent over plain http.
+    # "with" runs the lifespan: the pool opens and closes.
+    with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
+    with psycopg.connect(str(test_db_url)) as conn:
+        conn.execute(EMPTY_DATA_TABLES)
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -9,6 +9,8 @@ from fastapi import Depends, FastAPI, Response
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel
 
+from app.auth.dependencies import check_origin
+from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
 from app.errors import register_error_handlers
@@ -27,8 +29,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.pool.close()
 
 
-app = FastAPI(title="App Tracker API", lifespan=lifespan)
+# check_origin runs before every route, so no route can forget the CSRF check.
+app = FastAPI(title="App Tracker API", lifespan=lifespan, dependencies=[Depends(check_origin)])
 register_error_handlers(app)
+app.include_router(auth_router)
 
 
 class HealthResponse(BaseModel):
