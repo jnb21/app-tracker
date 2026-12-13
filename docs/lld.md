@@ -116,25 +116,25 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 
 **Tracker**
 
-| Method | Path | What it does |
-| --- | --- | --- |
-| GET, POST | `/searches` | List (newest term first, archived hidden) / create |
-| PATCH, DELETE | `/searches/{id}` | Rename or archive / delete (only when empty) |
-| GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" |
-| GET, POST | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`) / create (with the duplicate warning) |
-| GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) |
-| POST | `/applications/{id}/restore` | Undo a delete |
-| POST | `/applications/{id}/stage` | Move to a stage, recorded in the history |
-| POST | `/applications/{id}/stage/undo` | Undo the last move, right after it |
-| POST | `/applications/bulk` | Change the stage of, or delete, several at once |
-| GET | `/applications/{id}/history` | The dated stage history |
-| PATCH | `/stage-changes/{id}` | Correct when a move happened (`happened_on`) |
-| GET, POST | `/applications/{id}/notes` | List / add |
-| PATCH, DELETE | `/notes/{id}` | Edit / delete |
-| GET, POST | `/applications/{id}/events` | List / add (plans its reminders) |
-| GET | `/searches/{id}/events?upcoming=7d` | The "Upcoming" panel |
-| PATCH, DELETE | `/events/{id}` | Reschedule, mark done or cancel (replans or cancels reminders) / delete |
-| POST | `/postings/preview` | Fetch a posting link and return the fields it found (autofill) |
+| Method | Path | What it does | |
+| --- | --- | --- | --- |
+| GET, POST | `/searches` | List (newest term first, archived hidden) / create | ✅ |
+| PATCH, DELETE | `/searches/{id}` | Rename or archive / delete (only when empty) | ✅ |
+| GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" | |
+| GET, POST | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`) / create (with the duplicate warning) | |
+| GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | |
+| POST | `/applications/{id}/restore` | Undo a delete | |
+| POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | |
+| POST | `/applications/{id}/stage/undo` | Undo the last move, right after it | |
+| POST | `/applications/bulk` | Change the stage of, or delete, several at once | |
+| GET | `/applications/{id}/history` | The dated stage history | |
+| PATCH | `/stage-changes/{id}` | Correct when a move happened (`happened_on`) | |
+| GET, POST | `/applications/{id}/notes` | List / add | |
+| PATCH, DELETE | `/notes/{id}` | Edit / delete | |
+| GET, POST | `/applications/{id}/events` | List / add (plans its reminders) | |
+| GET | `/searches/{id}/events?upcoming=7d` | The "Upcoming" panel | |
+| PATCH, DELETE | `/events/{id}` | Reschedule, mark done or cancel (replans or cancels reminders) / delete | |
+| POST | `/postings/preview` | Fetch a posting link and return the fields it found (autofill) | |
 
 ## 3. Key flows
 
@@ -308,6 +308,8 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 403 | `email_not_confirmed` | Right password, email not confirmed yet |
 | 400 | `invalid_link` | A link token that is unknown, used or expired |
 | 404 | `not_found` | Unknown URL, or something that isn't yours |
+| 409 | `search_exists` | A search for this term already exists |
+| 409 | `search_not_empty` | Deleting a search that has applications (archive it instead) |
 | 409 | `possible_duplicate` | Same company and role in this search (planned) |
 | 422 | `invalid_input` | Fields missing or of the wrong type (with `fields`) |
 | 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
