@@ -7,9 +7,9 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app.auth import routes
+from app.auth import service
+from app.auth.cookies import COOKIE_NAME
 from app.auth.passwords import hash_password
-from app.auth.sessions import COOKIE_NAME
 from app.config import get_settings
 
 ORIGIN = {"Origin": "https://testserver"}
@@ -81,7 +81,7 @@ def test_unknown_email_still_checks_a_password(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[str] = []
-    monkeypatch.setattr(routes, "verify_dummy", calls.append)
+    monkeypatch.setattr(service, "verify_dummy", calls.append)
 
     sign_in(client, email="nobody@uni.ca")
 

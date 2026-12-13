@@ -1,11 +1,11 @@
-"""Queue emails in email_outbox. The email worker sends them (decision 5)."""
+"""The SQL for email_outbox (decisions 2, 5 and 11)."""
 
 from psycopg import Connection
 from psycopg.rows import TupleRow
 from psycopg.types.json import Jsonb
 
 
-def queue_email(
+def insert_email(
     conn: Connection[TupleRow],
     user_id: int,
     template: str,
@@ -13,7 +13,6 @@ def queue_email(
     subject: str,
     params: dict[str, str],
 ) -> None:
-    """Add an email to the outbox, in the caller's transaction: it is sent only if that commits."""
     conn.execute(
         """
         INSERT INTO email_outbox (user_id, template, to_address, subject, params)

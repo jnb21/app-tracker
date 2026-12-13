@@ -1,17 +1,26 @@
-"""Dependencies that guard routes: who is signed in, and where a request comes from."""
+"""Dependencies that guard routes: where a request comes from, and who is signed in.
 
+They read the HTTP request, so they sit with routes.py; the rules they apply are in service.py.
+"""
+
+import ipaddress
 from typing import Annotated
 
 from fastapi import Depends, Request
 from psycopg import Connection
 from psycopg.rows import TupleRow
 
-from app.auth.sessions import COOKIE_NAME, CurrentUser, extend_if_stale, find_user
+from app.auth import service
+from app.auth.cookies import COOKIE_NAME
+from app.auth.models import CurrentUser
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.errors import ApiError
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+# Not a listening address: the shared bucket for client addresses that can't be read.
+UNKNOWN_CLIENT = "0.0.0.0"  # noqa: S104
 
 
 def check_origin(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> None:
@@ -30,9 +39,20 @@ def current_user(
     request: Request, db: Annotated[Connection[TupleRow], Depends(get_db)]
 ) -> CurrentUser:
     """The signed-in user, or 401. Every route that touches a user's data depends on this."""
-    token = request.cookies.get(COOKIE_NAME)
-    user = find_user(db, token) if token else None
-    if user is None:
-        raise ApiError(401, "not_signed_in", "Sign in to continue.")
-    extend_if_stale(db, user.session_id)
-    return user
+    return service.authenticate(db, request.cookies.get(COOKIE_NAME))
+
+
+def client_network(request: Request) -> str:
+    """The address rate limits count by: the client's IPv4 address, or its IPv6 /64 block.
+
+    One IPv6 user usually controls a whole /64, so counting single addresses would be easy to
+    dodge. An address that can't be read falls into one shared bucket.
+    """
+    host = request.client.host if request.client else ""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return UNKNOWN_CLIENT
+    if address.version == 6:
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)

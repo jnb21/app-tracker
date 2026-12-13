@@ -6,8 +6,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.cookies import COOKIE_NAME
 from app.auth.passwords import hash_password, verify_password
-from app.auth.sessions import COOKIE_NAME
 from app.config import get_settings
 
 ORIGIN = {"Origin": "https://testserver"}
