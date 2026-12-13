@@ -6,8 +6,10 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.cookies import COOKIE_NAME
 from app.auth.passwords import hash_password
-from app.auth.sessions import COOKIE_NAME, create_session, token_hash
+from app.auth.service import start_session
+from app.auth.tokens import token_hash
 from app.config import get_settings
 
 ORIGIN = {"Origin": "https://testserver"}
@@ -33,7 +35,7 @@ def sign_in(client: TestClient) -> SignIn:
                 (email, hash_password("correct horse battery staple")),
             ).fetchone()
             assert row is not None
-            token = create_session(conn, int(str(row[0])), persistent, "pytest", "127.0.0.1")
+            _, token = start_session(conn, int(str(row[0])), persistent, "pytest", "127.0.0.1")
         client.cookies.set(COOKIE_NAME, token)
         return token
 
@@ -135,7 +137,7 @@ def test_logout_only_ends_this_session(client: TestClient, sign_in: SignIn) -> N
     sign_in("jordan@uni.ca")
     [(user_id,)] = run("SELECT id FROM users")
     with psycopg.connect(str(get_settings().database_url)) as conn:
-        create_session(conn, int(str(user_id)), True, "phone", None)
+        start_session(conn, int(str(user_id)), True, "phone", None)
 
     client.post("/api/auth/logout", headers=ORIGIN)
 
@@ -170,7 +172,7 @@ def test_reading_needs_no_origin(client: TestClient, sign_in: SignIn) -> None:
 def test_session_cookie_attributes() -> None:
     from fastapi import Response
 
-    from app.auth.sessions import set_session_cookie
+    from app.auth.cookies import set_session_cookie
 
     persistent = Response()
     set_session_cookie(persistent, "token", persistent=True)

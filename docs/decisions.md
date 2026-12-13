@@ -158,3 +158,11 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 **Why:** decision 9 promises that sign-up doesn't reveal who has an account, and an instant sign-in can't keep that promise (a new email lands in the app, an existing one can't). Confirming first also blocks *pre-account hijacking* (someone signing up with your address before you do), and it means reminder emails only ever go to inboxes their owners control.
 
 **Given up:** an instant sign-in at sign-up. There's one extra step, once per account. Sign-up is limited to 20 per hour per network.
+
+## 11. Every feature folder has the same five files
+
+**Chosen:** each feature folder uses the same files for the same jobs: `routes.py` (HTTP), `schemas.py` (request and response models), `service.py` (rules), `repository.py` (SQL) and `models.py` (row dataclasses). A feature only has the files it needs. Calls go one way (routes → service → repository). Features use each other only through `service.py`. Extra helper modules are allowed for one well-defined job. The details and rules are in `lld.md` §1.
+
+**Why:** a fixed shape makes every feature readable the same way, which serves the main goal of understanding every file. It also keeps HTTP, rules and SQL apart, so services can be reused by the worker and tested without HTTP.
+
+**Given up:** some freedom in how each feature is organized. `auth/` was restructured into this layout with its behavior unchanged (the same 116 tests pass).

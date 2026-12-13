@@ -1,0 +1,329 @@
+# App Tracker: low-level design (LLD)
+
+Inside each part from [`hld.md`](hld.md): the code modules, every API endpoint, the key flows step by step, and the state machines. The tables are in [`data-model.md`](data-model.md). ✅ marks what is built.
+
+## 1. Backend modules
+
+### Every feature folder has the same files, with the same roles
+
+Organized by feature (decision 7). Inside a feature, each file has one job, and the job is the same in every feature: once you know how one feature works, you know them all.
+
+```
+app/<feature>/
+├── routes.py       HTTP only: the APIRouter, dependencies (current_user, get_db), status codes
+├── schemas.py      Pydantic request and response models: the API contract (and the TypeScript types)
+├── service.py      The rules: checks, decisions, raising ApiError, calling repositories in order
+├── repository.py   SQL only (decision 2): takes a connection, returns models, never raises ApiError
+└── models.py       Frozen dataclasses for rows, filled by psycopg's class_row
+```
+
+A feature only has the files it needs, always with these names and roles. It may add **helper modules** for one well-defined job (for example `auth/passwords.py`). Those follow the same rules as `service.py`, except helpers that read the HTTP request (`cookies.py`, `dependencies.py`), which belong with `routes.py`.
+
+```mermaid
+flowchart LR
+    routes[routes.py<br/>HTTP] --> schemas[schemas.py<br/>request and response]
+    routes --> service[service.py<br/>rules]
+    service --> repository[repository.py<br/>SQL]
+    repository --> models[models.py<br/>rows]
+    service --> models
+    repository --> db[(Postgres)]
+    service -. "another feature's service.py,<br/>never its repository.py" .-> other[other feature]
+```
+
+**The rules:**
+1. **Calls go one way:** routes → service → repository. A repository never calls a service, and nothing calls a route.
+2. **Only `routes.py` knows about HTTP** (requests, cookies, status codes). The others can be called from the worker or from tests the same way.
+3. **Only `repository.py` contains SQL.** Values go through placeholders, and names through `psycopg.sql` (decision 2).
+4. **A feature uses another feature through its `service.py`**, never through its repository. That keeps each table owned by one feature.
+5. **The transaction belongs to the request** (`get_db`). Services and repositories never commit, except for a write that must survive a failure (such as a failed sign-in), and that's done in the service with a comment saying why.
+
+**Example: one request through the layers (sign-in)**
+
+```mermaid
+sequenceDiagram
+    participant R as auth/routes.py
+    participant S as auth/service.py
+    participant P as auth/passwords.py
+    participant Q as auth/repository.py
+
+    R->>S: login(db, LoginRequest, network)
+    S->>Q: recent_failures(email, network)
+    S->>Q: find_account(email) → Account (models.py)
+    S->>P: verify_password(hash, password)
+    S->>Q: create_session(...) → token
+    S-->>R: (CurrentUser, token)
+    R->>R: set the cookie, return MeResponse (schemas.py)
+```
+
+### The modules
+
+```
+backend/app/
+├── main.py            ✅ app, lifespan (migrate, then open the pool), app-wide check_origin, routers
+├── config.py          ✅ settings from environment variables, checked at startup
+├── db.py              ✅ connection pool, get_db (one transaction per request), one()
+├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
+├── migrate.py         ✅ migration runner (checksums, advisory lock)
+├── migrations/        ✅ 001–012
+├── auth/              ✅ accounts and sessions
+│   ├── routes.py  schemas.py  service.py  repository.py  models.py
+│   ├── + passwords.py     helper: Argon2id, legacy bcrypt, the rules for new passwords
+│   ├── + rate_limits.py   helper: the sign-up and sign-in limits (their SQL is in repository.py)
+│   ├── + tokens.py        helper: random tokens and their SHA-256
+│   ├── + cookies.py       helper: the session cookie (HTTP, used by routes only)
+│   └── + dependencies.py  current_user, check_origin, client_network (HTTP, used by every feature's routes)
+├── email/             ✅ the outbox. Other features call service.queue_email
+│   ├── service.py  repository.py
+│   ├── + senders.py       helper: console sender (dev and tests), SES sender (production)
+│   ├── + templates/       plain-text templates, rendered when sent
+│   └── + worker.py        the worker process: plan, queue, send, housekeeping
+├── profile/           profile, onboarding survey, time zone, signed-in devices, account deletion
+├── searches/          terms and full-time searches
+├── applications/      applications, stages and history, bulk changes, summary
+├── notes/             notes on applications
+├── events/            events and the reminders they plan
+└── postings/          fetching a posting page and filling the form (autofill)
+```
+
+Each folder holds the standard files it needs (`email/` has no routes yet). `+` marks a feature's helper modules.
+
+## 2. API endpoints
+
+All under `/api`. Requests that change data need our `Origin` (decision 4). Errors use the shared format, with the codes listed in §6.
+
+**Accounts and sessions**
+
+| Method | Path | What it does | |
+| --- | --- | --- | --- |
+| GET | `/health` | Is the API up and the database reachable (200 or 503) | ✅ |
+| POST | `/auth/register` | Sign up. Always 202 "check your inbox" (decision 10) | ✅ |
+| POST | `/auth/verify-email` | Use the confirmation link once, then sign in | ✅ |
+| POST | `/auth/verify-email/resend` | A new confirmation link. Always 202 | ✅ |
+| POST | `/auth/login` | Sign in | ✅ |
+| POST | `/auth/logout` | End this session | ✅ |
+| POST | `/auth/password-reset/request` | Email a reset link. Always 202 | |
+| POST | `/auth/password-reset/confirm` | Set a new password with the link, ending every session | |
+| GET | `/me` | The signed-in user | ✅ |
+| PATCH | `/me` | Display name, phone, time zone, reminder emails | |
+| POST | `/me/onboarding` | The survey answer (`mode`) and the first search | |
+| POST | `/me/email` | Change email: a link to the new address | |
+| POST | `/auth/confirm-email-change` | Use that link | |
+| POST | `/me/password` | Change password, ending the other sessions | |
+| GET | `/me/sessions` | Signed-in devices | |
+| DELETE | `/me/sessions/{id}`, POST `/me/sessions/revoke-all` | Sign out one device, or all of them | |
+| DELETE | `/me` | Request deletion (7-day grace period) | |
+| POST | `/me/restore` | Cancel a pending deletion | |
+
+**Tracker**
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET, POST | `/searches` | List (newest term first, archived hidden) / create |
+| PATCH, DELETE | `/searches/{id}` | Rename or archive / delete (only when empty) |
+| GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" |
+| GET, POST | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`) / create (with the duplicate warning) |
+| GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) |
+| POST | `/applications/{id}/restore` | Undo a delete |
+| POST | `/applications/{id}/stage` | Move to a stage, recorded in the history |
+| POST | `/applications/{id}/stage/undo` | Undo the last move, right after it |
+| POST | `/applications/bulk` | Change the stage of, or delete, several at once |
+| GET | `/applications/{id}/history` | The dated stage history |
+| PATCH | `/stage-changes/{id}` | Correct when a move happened (`happened_on`) |
+| GET, POST | `/applications/{id}/notes` | List / add |
+| PATCH, DELETE | `/notes/{id}` | Edit / delete |
+| GET, POST | `/applications/{id}/events` | List / add (plans its reminders) |
+| GET | `/searches/{id}/events?upcoming=7d` | The "Upcoming" panel |
+| PATCH, DELETE | `/events/{id}` | Reschedule, mark done or cancel (replans or cancels reminders) / delete |
+| POST | `/postings/preview` | Fetch a posting link and return the fields it found (autofill) |
+
+## 3. Key flows
+
+### Sign-up and confirming the email ✅
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant B as Browser
+    participant A as API
+    participant D as Postgres
+    participant W as Worker
+    participant E as SES
+
+    S->>B: email, password
+    B->>A: POST /auth/register
+    A->>D: count recent sign-ups from this network
+    A->>A: check the email, password rules, time zone. Hash the password
+    A->>D: user (unconfirmed) + token hash + email in the outbox, one transaction
+    A-->>B: 202 "check your inbox" (the same for every email)
+    W->>D: claim the pending email
+    W->>E: send the link
+    E-->>S: confirmation email
+    S->>B: click the link → page with a button
+    B->>A: POST /auth/verify-email {token}
+    A->>D: use the token once (UPDATE … RETURNING), mark the email confirmed, create a session
+    A-->>B: 200 + Set-Cookie __Host-session
+```
+
+### Sign-in ✅
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as API
+    participant D as Postgres
+
+    B->>A: POST /auth/login {email, password}
+    A->>D: recent failures for this email (from this network / from anywhere)
+    alt over a limit
+        A-->>B: 429 + Retry-After
+    end
+    A->>D: find the account
+    alt unknown email or wrong password
+        A->>A: check the dummy hash (unknown email: same time)
+        A->>D: record the failure and COMMIT it
+        A-->>B: 401 "Email or password is incorrect"
+    else unconfirmed email
+        A-->>B: 403 email_not_confirmed
+    else right password
+        A->>D: clear failures. If bcrypt: store an Argon2id hash. Create a session
+        A-->>B: 200 + Set-Cookie
+    end
+```
+
+### Adding an application and moving it
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as API
+    participant J as Job site
+    participant D as Postgres
+
+    B->>A: POST /postings/preview {url}
+    A->>J: fetch the page (time limit, size limit, public addresses only)
+    A-->>B: {company, role, location, work_mode, description}
+    B->>A: POST /searches/{id}/applications
+    A->>D: same company + role in this search?
+    alt duplicate and not confirmed
+        A-->>B: 409 possible_duplicate (the form offers "Save anyway")
+    else
+        A->>D: application + first stage_changes row, one transaction
+        A-->>B: 201
+    end
+    B->>A: POST /applications/{id}/stage {to: interviewing}
+    A->>D: UPDATE stage + INSERT stage_changes, one transaction
+    A-->>B: 200
+```
+
+### A reminder going out
+
+```mermaid
+sequenceDiagram
+    participant A as API
+    participant D as Postgres
+    participant W as Worker
+    participant E as SES
+
+    A->>D: event + reminders (48 h before, morning of), one transaction
+    loop every few seconds
+        W->>D: due pending reminders, FOR UPDATE SKIP LOCKED
+        W->>W: still worth sending? (event scheduled, email confirmed, not too late)
+        W->>D: email in the outbox + reminder queued, one transaction
+        W->>D: due pending emails, FOR UPDATE SKIP LOCKED
+        W->>E: send
+        alt sent
+            W->>D: sent, clear params
+        else temporary error
+            W->>D: attempts + 1, retry later (1 min, 5 min, 30 min, 2 h)
+        else permanent error, or 5th attempt
+            W->>D: failed (shown in the app)
+        end
+    end
+```
+
+## 4. State machines
+
+**An application's stage** (the `stage` domain). Any move is allowed: real searches skip steps. Every move is a `stage_changes` row.
+
+```mermaid
+stateDiagram-v2
+    [*] --> saved
+    [*] --> applied
+    saved --> applied
+    applied --> online_assessment
+    applied --> interviewing
+    online_assessment --> interviewing
+    interviewing --> offer
+    offer --> accepted
+    applied --> rejected
+    online_assessment --> rejected
+    interviewing --> rejected
+    offer --> rejected
+    saved --> withdrawn
+    applied --> withdrawn
+    interviewing --> withdrawn
+    offer --> withdrawn
+```
+
+**A reminder**
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: event saved
+    pending --> queued: due and still valid (its email is in the outbox)
+    pending --> cancelled: event cancelled, rescheduled or deleted
+    pending --> missed: too late when reached (shown in the app)
+    pending --> skipped: email not confirmed, reminders off, or deletion pending
+```
+
+**An outbox email**
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: queued
+    pending --> sent: SES accepted it
+    pending --> pending: temporary error, retried later
+    pending --> failed: permanent error, or 5th attempt (shown in the app)
+    pending --> cancelled: its event was cancelled first
+```
+
+## 5. Background jobs (the worker)
+
+One process, `python -m app.email.worker`, the same codebase and image as the API.
+
+| Job | How often | What |
+| --- | --- | --- |
+| Queue reminders | every ~5 s | Due `pending` reminders → outbox emails (§3) |
+| Send emails | every ~5 s | Due `pending` outbox rows → SES, with retries |
+| Housekeeping | hourly | The deletions listed in data-model.md: expired sessions and tokens, old rate-limit rows, soft-deleted applications after 30 days, accounts 7 days after a deletion request, old outbox rows |
+| Follow-ups | daily (later) | Full-time searches: "no response in 30 days" emails |
+
+## 6. Error codes
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `not_signed_in` | No valid session |
+| 401 | `invalid_credentials` | Wrong email or password |
+| 403 | `bad_origin` | A request that changes data, from another site |
+| 403 | `email_not_confirmed` | Right password, email not confirmed yet |
+| 400 | `invalid_link` | A link token that is unknown, used or expired |
+| 404 | `not_found` | Unknown URL, or something that isn't yours |
+| 409 | `possible_duplicate` | Same company and role in this search (planned) |
+| 422 | `invalid_input` | Fields missing or of the wrong type (with `fields`) |
+| 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
+| 429 | `rate_limited` | Too many attempts (with `Retry-After`) |
+| 500 | `internal_error` | A bug. Details are only in the server log |
+| 503 | `database_unavailable` | The database can't be reached |
+
+## 7. Settings
+
+All read by `config.py` with the `APPTRACKER_` prefix.
+
+| Variable | Used for | |
+| --- | --- | --- |
+| `APPTRACKER_ENVIRONMENT` | `development`, `test` or `production` | ✅ |
+| `APPTRACKER_DATABASE_URL` | Postgres. Required | ✅ |
+| `APPTRACKER_PUBLIC_ORIGIN` | The site's address, for the Origin check and email links | ✅ |
+| `APPTRACKER_TEST_DATABASE_URL` | Tests only. Must name a `*_test` database | ✅ |
+| `APPTRACKER_EMAIL_SENDER` | `console` or `ses` | worker |
+| `APPTRACKER_EMAIL_FROM`, `AWS_REGION` | SES | worker |

@@ -6,6 +6,8 @@ This is a from-scratch rebuild. Its purpose, decisions and data model are in `do
 - [`docs/purpose.md`](docs/purpose.md): what the app is for, who it serves, and its scope
 - [`docs/decisions.md`](docs/decisions.md): architecture decisions and their trade-offs
 - [`docs/data-model.md`](docs/data-model.md): the database tables and the reasoning behind them
+- [`docs/hld.md`](docs/hld.md) and [`docs/lld.md`](docs/lld.md): the high-level and low-level design
+- [`docs/tasks.md`](docs/tasks.md): the roadmap, task by task
 
 ## Local setup
 
