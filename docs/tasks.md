@@ -23,9 +23,9 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | ✅ | Password hashing: Argon2id, legacy bcrypt | #10 |
 | ✅ | Sessions, `current_user`, CSRF `Origin` check, `/me`, sign-out | #11 |
 | ✅ | Sign-up with email confirmation (decision 10) | #12 |
-| 🔄 | Sign-in, resend the confirmation link | #13 |
-| 🔄 | HLD, LLD and this task list | |
-| 🔄 | Move `auth/` and `email/` into the standard feature layout (decision 11). Behavior unchanged: the same 116 tests pass | |
+| 🔄 | Sign-in, resend the confirmation link | #14 |
+| 🔄 | HLD, LLD and this task list | #14 |
+| 🔄 | Move `auth/` and `email/` into the standard feature layout (decision 11). Behavior unchanged: the same 116 tests pass | #14 |
 
 ## Step 6: the email worker (core job 4 depends on it)
 
