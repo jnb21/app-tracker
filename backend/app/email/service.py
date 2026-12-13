@@ -96,3 +96,8 @@ def record_failure(
         logger.warning(
             "Email %s: attempt %s failed, retrying in %s: %s", email.id, attempt, delay, error
         )
+
+
+def delete_expired(conn: Connection[TupleRow]) -> dict[str, int]:
+    """Delete outbox rows kept long enough. Returns how many rows went."""
+    return {"email_outbox": repository.delete_old_emails(conn)}

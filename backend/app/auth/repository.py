@@ -234,3 +234,24 @@ def clear_login_failures(conn: Conn, email: str) -> None:
     conn.execute(
         "DELETE FROM rate_limit_events WHERE kind = 'login_failure' AND email = %s", (email,)
     )
+
+
+# housekeeping (data-model.md, "Housekeeping"; run hourly by the worker)
+
+
+def delete_expired_sessions(conn: Conn) -> int:
+    return conn.execute("DELETE FROM sessions WHERE expires_at < now()").rowcount
+
+
+def delete_old_tokens(conn: Conn) -> int:
+    """Tokens that expired more than 7 days ago."""
+    return conn.execute(
+        "DELETE FROM auth_tokens WHERE expires_at < now() - interval '7 days'"
+    ).rowcount
+
+
+def delete_old_rate_limit_events(conn: Conn) -> int:
+    """Older than 24 hours: every limit looks back at most 1 hour."""
+    return conn.execute(
+        "DELETE FROM rate_limit_events WHERE created_at < now() - interval '24 hours'"
+    ).rowcount

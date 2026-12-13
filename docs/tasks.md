@@ -33,8 +33,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | --- | --- | --- |
 | ✅ | Console sender (dev and tests) and plain-text templates. The SES sender moved to step 11 | #16 |
 | 🔄 | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible. Clear secret links from `params` once an email is sent | |
-| | Worker: hourly housekeeping | |
-| | Run the worker in `compose.yaml` next to the API | |
+| 🔄 | Worker: hourly housekeeping (sessions, tokens, rate-limit rows, outbox). Purging accounts and applications comes with those features | |
 
 ## Step 7: the tracker (core jobs 1–3)
 
@@ -42,7 +41,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | --- | --- |
 | | Searches: create, list, rename, archive, delete when empty |
 | | Onboarding survey (`mode`) and the first search |
-| | Applications: create (duplicate warning), detail, edit, soft delete and undo |
+| | Applications: create (duplicate warning), detail, edit, soft delete and undo; housekeeping purges them after 30 days |
 | | Applications list: filters, search (including notes), sort, pages |
 | | Stages: move, history, undo the last move, correct a date |
 | | Bulk stage changes and deletes |
@@ -66,7 +65,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | | Profile: name, phone, time zone, reminder emails |
 | | Change email and change password |
 | | Signed-in devices, sign out one or all |
-| | Account deletion with the 7-day grace period, and restore |
+| | Account deletion with the 7-day grace period, and restore; housekeeping deletes the account after 7 days |
 
 ## Step 10: the frontend
 
@@ -83,7 +82,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 | | Task |
 | --- | --- |
-| | Production compose file: Caddy (serving the frontend and `/api`), API, worker, Postgres |
+| | Backend Dockerfile; production compose file: Caddy (serving the frontend and `/api`), API, worker, Postgres |
 | | SES sender (`APPTRACKER_EMAIL_SENDER=ses`), with its AWS credentials |
 | | SES: verify the domain (SPF, DKIM, DMARC), leave the sandbox |
 | | Nightly backups to S3, and a tested restore |

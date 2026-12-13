@@ -195,3 +195,15 @@ def login(
     if needs_rehash(account.password_hash):
         repository.replace_password_hash(conn, account.id, hash_password(body.password))
     return start_session(conn, account.id, body.keep_signed_in, user_agent, network)
+
+
+# housekeeping (run hourly by the worker)
+
+
+def delete_expired(conn: Conn) -> dict[str, int]:
+    """Delete what auth no longer needs. Returns how many rows went, per table."""
+    return {
+        "sessions": repository.delete_expired_sessions(conn),
+        "auth_tokens": repository.delete_old_tokens(conn),
+        "rate_limit_events": repository.delete_old_rate_limit_events(conn),
+    }
