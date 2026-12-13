@@ -1,7 +1,7 @@
 """Shared test setup: points the app at the test database before anything else runs."""
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import psycopg
@@ -11,6 +11,9 @@ from psycopg import sql
 from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.auth.cookies import COOKIE_NAME
+from app.auth.passwords import hash_password
+from app.auth.service import start_session
 from app.config import ENV_FILE, get_settings
 from app.migrate import migrate
 
@@ -84,3 +87,24 @@ def committed_db() -> Iterator[psycopg.Connection[tuple[Any, ...]]]:
     with psycopg.connect(str(test_db_url), autocommit=True) as conn:
         yield conn
         conn.execute(EMPTY_DATA_TABLES)
+
+
+SignIn = Callable[..., str]
+
+
+@pytest.fixture
+def sign_in(client: TestClient) -> SignIn:
+    """Create a user with a session and put the session cookie on the client."""
+
+    def sign_in_as(email: str = "jordan@uni.ca", persistent: bool = True) -> str:
+        with psycopg.connect(str(get_settings().database_url)) as conn:
+            row = conn.execute(
+                "INSERT INTO users (email, password_hash) VALUES (%s, %s) RETURNING id",
+                (email, hash_password("correct horse battery staple")),
+            ).fetchone()
+            assert row is not None
+            _, token = start_session(conn, int(str(row[0])), persistent, "pytest", "127.0.0.1")
+        client.cookies.set(COOKIE_NAME, token)
+        return token
+
+    return sign_in_as

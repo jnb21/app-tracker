@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
 from app.errors import register_error_handlers
 from app.migrate import migrate
+from app.searches.routes import router as searches_router
 
 
 @asynccontextmanager
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="App Tracker API", lifespan=lifespan, dependencies=[Depends(check_origin)])
 register_error_handlers(app)
 app.include_router(auth_router)
+app.include_router(searches_router)
 
 
 class HealthResponse(BaseModel):

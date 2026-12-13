@@ -39,7 +39,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 | | Task |
 | --- | --- |
-| | Searches: create, list, rename, archive, delete when empty |
+| 🔄 | Searches: create, list, rename, archive, delete when empty |
 | | Onboarding survey (`mode`) and the first search |
 | | Applications: create (duplicate warning), detail, edit, soft delete and undo; housekeeping purges them after 30 days |
 | | Applications list: filters, search (including notes), sort, pages |

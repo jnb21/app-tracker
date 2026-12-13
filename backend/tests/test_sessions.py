@@ -1,20 +1,16 @@
 """Sessions, the session cookie, current_user and the Origin check (decision 4)."""
 
-from collections.abc import Callable
-
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from app.auth.cookies import COOKIE_NAME
-from app.auth.passwords import hash_password
 from app.auth.service import start_session
 from app.auth.tokens import token_hash
 from app.config import get_settings
+from tests.conftest import SignIn
 
 ORIGIN = {"Origin": "https://testserver"}
-
-SignIn = Callable[..., str]
 
 
 def run(statement: str, params: tuple[object, ...] = ()) -> list[tuple[object, ...]]:
@@ -22,24 +18,6 @@ def run(statement: str, params: tuple[object, ...] = ()) -> list[tuple[object, .
     with psycopg.connect(str(get_settings().database_url)) as conn:
         cursor = conn.execute(statement, params)
         return cursor.fetchall() if cursor.description else []
-
-
-@pytest.fixture
-def sign_in(client: TestClient) -> SignIn:
-    """Create a user with a session and put the session cookie on the client."""
-
-    def sign_in_as(email: str = "jordan@uni.ca", persistent: bool = True) -> str:
-        with psycopg.connect(str(get_settings().database_url)) as conn:
-            row = conn.execute(
-                "INSERT INTO users (email, password_hash) VALUES (%s, %s) RETURNING id",
-                (email, hash_password("correct horse battery staple")),
-            ).fetchone()
-            assert row is not None
-            _, token = start_session(conn, int(str(row[0])), persistent, "pytest", "127.0.0.1")
-        client.cookies.set(COOKIE_NAME, token)
-        return token
-
-    return sign_in_as
 
 
 # current_user and /api/me
