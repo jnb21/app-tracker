@@ -505,7 +505,7 @@ CREATE INDEX email_outbox_user ON email_outbox (user_id, created_at DESC);
 **Column notes:**
 - **`reminder_id UNIQUE`:** one email per reminder, enforced by the database.
 - **`to_address`:** where the email actually went. It can differ from `users.email`, for example the new address in a `change_email` link.
-- **`template` + `params`:** rendered at send time from **plain-text** template files in `backend/app/email/templates/`. `params` holds variables such as one-time links, and is set to `NULL` after a successful send, so raw tokens live in the database only until the email goes out.
+- **`template` + `params`:** rendered at send time from **plain-text** template files in `backend/app/email/templates/`. `params` holds variables such as one-time links, and is set to `NULL` once the email is sent or has failed for good, so raw tokens live in the database only while the email can still go out.
 - **`cancelled`:** if an event is cancelled while its reminder email is still `pending`, the email is cancelled too, in the same transaction.
 - **`provider_message_id`:** the SES message ID, used later to match bounce and complaint notifications.
 

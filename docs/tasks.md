@@ -29,12 +29,12 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 ## Step 6: the email worker (core job 4 depends on it)
 
-| | Task |
-| --- | --- |
-| | Senders: console (dev and tests) and SES; plain-text templates |
-| | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible. Clear secret links from `params` once an email is sent |
-| | Worker: hourly housekeeping |
-| | Run the worker in `compose.yaml` next to the API |
+| | Task | PR |
+| --- | --- | --- |
+| ✅ | Console sender (dev and tests) and plain-text templates. The SES sender moved to step 11 | #16 |
+| 🔄 | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible. Clear secret links from `params` once an email is sent | |
+| | Worker: hourly housekeeping | |
+| | Run the worker in `compose.yaml` next to the API | |
 
 ## Step 7: the tracker (core jobs 1–3)
 
@@ -84,6 +84,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | | Task |
 | --- | --- |
 | | Production compose file: Caddy (serving the frontend and `/api`), API, worker, Postgres |
+| | SES sender (`APPTRACKER_EMAIL_SENDER=ses`), with its AWS credentials |
 | | SES: verify the domain (SPF, DKIM, DMARC), leave the sandbox |
 | | Nightly backups to S3, and a tested restore |
 | | Preview on a separate address, then move apptracker.fyi to the new app (decision 8) |

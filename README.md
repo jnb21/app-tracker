@@ -21,6 +21,12 @@ uv sync                       # creates backend/.venv from uv.lock
 uv run uvicorn app.main:app --reload
 ```
 
+In a second terminal, from `backend/`, start the worker. It sends queued emails; locally it only prints them, so confirmation links can be opened from its log:
+
+```bash
+uv run python -m app.email.worker
+```
+
 Then open http://localhost:8000/api/health or the API docs at http://localhost:8000/docs.
 
 ## Checks
