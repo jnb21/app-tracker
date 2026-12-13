@@ -10,9 +10,17 @@ from typing import Protocol
 logger = logging.getLogger(__name__)
 
 
+class SendError(Exception):
+    """The provider didn't accept the email. permanent: retrying can't help (e.g. a bad address)."""
+
+    def __init__(self, message: str, *, permanent: bool):
+        super().__init__(message)
+        self.permanent = permanent
+
+
 class Sender(Protocol):
     def send(self, to_address: str, subject: str, body: str) -> str:
-        """Deliver one email and return the provider's message id. Raises if it wasn't accepted."""
+        """Deliver one email and return the provider's message id. Raises SendError if not."""
         ...
 
 

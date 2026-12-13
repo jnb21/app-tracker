@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from typing import Any
 
 import psycopg
 import pytest
@@ -74,3 +75,12 @@ def db() -> Iterator[psycopg.Connection[tuple[object, ...]]]:
     with psycopg.connect(str(test_db_url)) as conn:
         yield conn
         conn.rollback()
+
+
+@pytest.fixture
+def committed_db() -> Iterator[psycopg.Connection[tuple[Any, ...]]]:
+    """An autocommit connection, for code that runs its own transactions (the worker).
+    Its writes are real commits, so every data table is emptied after the test."""
+    with psycopg.connect(str(test_db_url), autocommit=True) as conn:
+        yield conn
+        conn.execute(EMPTY_DATA_TABLES)
