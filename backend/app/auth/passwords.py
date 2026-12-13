@@ -1,10 +1,9 @@
-"""Hashing, checking and rules for passwords (decisions 4, 8 and 9).
+"""Hashing, checking and rules for passwords (decisions 4 and 9).
 
-New passwords are hashed with Argon2id. Accounts migrated from the old app may still hold a
-bcrypt hash: it is accepted once, and sign-in then replaces it with an Argon2id hash.
+Passwords are hashed with Argon2id. A hash made with weaker settings than today's is replaced
+the next time its user signs in.
 """
 
-import bcrypt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
@@ -12,8 +11,6 @@ from app.errors import ApiError
 
 # argon2-cffi's defaults follow RFC 9106: 3 passes over 64 MiB of memory, 4 lanes.
 _argon2 = PasswordHasher()
-
-_BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
 
 # Checked when the email is unknown, so a failed sign-in takes the same time either way.
 _DUMMY_HASH = _argon2.hash("not a real password, only used to spend the same time")
@@ -63,14 +60,7 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(stored_hash: str, password: str) -> bool:
-    """Whether `password` matches `stored_hash`, which may be Argon2id or a legacy bcrypt hash."""
-    if stored_hash.startswith(_BCRYPT_PREFIXES):
-        # bcrypt only ever used the first 72 bytes, and bcrypt 5 refuses longer input.
-        candidate = password.encode()[:72]
-        try:
-            return bcrypt.checkpw(candidate, stored_hash.encode())
-        except ValueError:
-            return False
+    """Whether `password` matches `stored_hash`."""
     try:
         return _argon2.verify(stored_hash, password)
     except VerificationError, InvalidHashError:
@@ -83,9 +73,7 @@ def verify_dummy(password: str) -> None:
 
 
 def needs_rehash(stored_hash: str) -> bool:
-    """True for legacy bcrypt hashes, or Argon2id hashes made with weaker settings than today's."""
-    if stored_hash.startswith(_BCRYPT_PREFIXES):
-        return True
+    """True for an Argon2id hash made with weaker settings than today's."""
     return _argon2.check_needs_rehash(stored_hash)
 
 

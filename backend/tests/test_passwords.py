@@ -1,4 +1,3 @@
-import bcrypt
 import pytest
 from argon2 import PasswordHasher
 
@@ -12,11 +11,6 @@ from app.auth.passwords import (
 from app.errors import ApiError
 
 PASSWORD = "correct horse battery staple"
-
-
-def legacy_bcrypt_hash(password: str) -> str:
-    """A hash like the old app's (bcrypt, cost 4 to keep the tests fast)."""
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=4)).decode()
 
 
 # hashing and checking
@@ -46,22 +40,7 @@ def test_dummy_check_runs_without_error() -> None:
     verify_dummy(PASSWORD)
 
 
-# legacy bcrypt hashes from the old app (decision 8)
-
-
-def test_legacy_bcrypt_hash_verifies_and_needs_rehash() -> None:
-    stored = legacy_bcrypt_hash(PASSWORD)
-
-    assert verify_password(stored, PASSWORD)
-    assert not verify_password(stored, "something else entirely")
-    assert needs_rehash(stored)
-
-
-def test_legacy_bcrypt_only_compared_the_first_72_bytes() -> None:
-    long_password = "x" * 80
-    stored = bcrypt.hashpw(long_password.encode()[:72], bcrypt.gensalt(rounds=4)).decode()
-
-    assert verify_password(stored, long_password)
+# rehashing
 
 
 def test_current_argon2id_hash_does_not_need_rehash() -> None:

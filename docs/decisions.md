@@ -122,20 +122,13 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 
 **Given up:** layer folders (the old app's layout, where one feature is spread over three folders), pip with `requirements.txt` (no lock on indirect dependencies), and Biome or oxlint (fewer React rules, less common).
 
-## 8. Moving from the old app: build locally, rehearse, then one planned cutover
+## 8. The old app: no data transfer for now (deferred)
 
-**Chosen:**
-1. **Build** everything locally. The old app on apptracker.fyi keeps running untouched.
-2. **Rehearse** the data move on a copy of the old database, restored from its nightly S3 backup, with a one-time conversion script (old `seasons` → `searches`, `applications` → `applications`, `stage_events` → `stage_changes`, `notes` → `notes`, `users` → `users`). Old sessions, tokens and AI tables aren't carried over.
-3. **Preview** the new app next to the old one, on its own address and database.
-4. **Cut over** in one short, planned window: stop the old app, back it up, convert, point apptracker.fyi at the new app, check.
-5. **Keep** the old data and backup for a few weeks so a switch back is possible, then archive the old repo.
+**Chosen:** the new app is built from scratch and starts with its own empty database. The old app on apptracker.fyi keeps running untouched during the rebuild. When the new app is ready, apptracker.fyi moves to it. Moving the old app's users and data is deferred: if it's ever needed, it gets its own decision then.
 
-**Passwords:** the old app hashed with bcrypt. Migrated users keep their passwords: sign-in verifies a legacy bcrypt hash once, then immediately re-hashes the password with Argon2id. The `bcrypt` dependency can be removed once every migrated user has signed in.
+**Why:** a transfer adds code that only matters once: a conversion script from the old tables, bcrypt checks for the old password hashes, and a rehearsed cutover. Leaving it out keeps the rebuild focused on the new app.
 
-**Why:** the old app stays usable during the whole rebuild. AWS is touched as little and as late as possible, and never in a way that risks the old app before the cutover. Users (Jordan and a few testers) aren't locked out or forced to reset their passwords.
-
-**Given up:** a forced password reset for migrated users (simpler code, but worse for users, and it depends on email working first), and starting with fresh accounts (loses the testers' data).
+**Given up (for now):** carrying over the old app's users and data. The earlier plan can be picked up again: rehearse a conversion script on a restored backup, accept each old bcrypt hash once and re-hash it with Argon2id at sign-in, then one planned cutover.
 
 ## 9. Account security rules
 

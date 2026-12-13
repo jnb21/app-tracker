@@ -23,16 +23,16 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | ✅ | Password hashing: Argon2id, legacy bcrypt | #10 |
 | ✅ | Sessions, `current_user`, CSRF `Origin` check, `/me`, sign-out | #11 |
 | ✅ | Sign-up with email confirmation (decision 10) | #12 |
-| 🔄 | Sign-in, resend the confirmation link | #14 |
-| 🔄 | HLD, LLD and this task list | #14 |
-| 🔄 | Move `auth/` and `email/` into the standard feature layout (decision 11). Behavior unchanged: the same 116 tests pass | #14 |
+| ✅ | Sign-in, resend the confirmation link | #14 |
+| ✅ | HLD, LLD and this task list | #14 |
+| ✅ | Move `auth/` and `email/` into the standard feature layout (decision 11). Behavior unchanged: the same 116 tests pass | #14 |
 
 ## Step 6: the email worker (core job 4 depends on it)
 
 | | Task |
 | --- | --- |
 | | Senders: console (dev and tests) and SES; plain-text templates |
-| | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible |
+| | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible. Clear secret links from `params` once an email is sent |
 | | Worker: hourly housekeeping |
 | | Run the worker in `compose.yaml` next to the API |
 
@@ -79,15 +79,14 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | | Upcoming panel and reminder statuses |
 | | Profile and settings |
 
-## Step 11: production and the move from the old app (decision 8)
+## Step 11: production
 
 | | Task |
 | --- | --- |
 | | Production compose file: Caddy (serving the frontend and `/api`), API, worker, Postgres |
 | | SES: verify the domain (SPF, DKIM, DMARC), leave the sandbox |
 | | Nightly backups to S3, and a tested restore |
-| | Conversion script from the old database, rehearsed on a restored backup |
-| | Preview on a separate address, then the cutover |
+| | Preview on a separate address, then move apptracker.fyi to the new app (decision 8) |
 | | Branch protection on `main` requiring CI |
 
 ## Later (purpose §4)
