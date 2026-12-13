@@ -1,0 +1,95 @@
+# App Tracker: tasks
+
+The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](purpose.md) §4), adapted to the design in [`hld.md`](hld.md) and [`lld.md`](lld.md), and split into tasks of about one PR each. ✅ done · 🔄 open PR · blank: to do.
+
+## Steps 1–4: foundation ✅
+
+| | Task | PR |
+| --- | --- | --- |
+| ✅ | Purpose, decisions, data model | #1 |
+| ✅ | Backend skeleton (uv, FastAPI, settings, `/api/health`) | #2 |
+| ✅ | Local Postgres 19 + pgvector in Docker | #3 |
+| ✅ | Connection pool, `get_db`, health checks the database | #4 |
+| ✅ | Migration runner | #5 |
+| ✅ | Account tables (001–004) | #6 |
+| ✅ | Tracker and email tables (005–011) | #7 |
+| ✅ | CI on every PR | #8 |
+
+## Step 5: accounts
+
+| | Task | PR |
+| --- | --- | --- |
+| ✅ | One error format, 503 when the database is down (decisions 8, 9) | #9 |
+| ✅ | Password hashing: Argon2id, legacy bcrypt | #10 |
+| ✅ | Sessions, `current_user`, CSRF `Origin` check, `/me`, sign-out | #11 |
+| ✅ | Sign-up with email confirmation (decision 10) | #12 |
+| 🔄 | Sign-in, resend the confirmation link | #13 |
+| 🔄 | HLD, LLD and this task list | |
+| 🔄 | Move `auth/` and `email/` into the standard feature layout (decision 11). Behavior unchanged: the same 116 tests pass | |
+
+## Step 6: the email worker (core job 4 depends on it)
+
+| | Task |
+| --- | --- |
+| | Senders: console (dev and tests) and SES; plain-text templates |
+| | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible |
+| | Worker: hourly housekeeping |
+| | Run the worker in `compose.yaml` next to the API |
+
+## Step 7: the tracker (core jobs 1–3)
+
+| | Task |
+| --- | --- |
+| | Searches: create, list, rename, archive, delete when empty |
+| | Onboarding survey (`mode`) and the first search |
+| | Applications: create (duplicate warning), detail, edit, soft delete and undo |
+| | Applications list: filters, search (including notes), sort, pages |
+| | Stages: move, history, undo the last move, correct a date |
+| | Bulk stage changes and deletes |
+| | Summary: counts per stage, "needs attention" (including no response in 30 days) |
+| | Notes |
+| | Autofill: fetch a posting link safely (time and size limits, public addresses only), extract the fields |
+
+## Step 8: events and reminders (core job 4)
+
+| | Task |
+| --- | --- |
+| | Events: add, reschedule, done, cancel, the "Upcoming" panel |
+| | Planning reminders (48 h before, the morning of, in the user's time zone) |
+| | Worker: turn due reminders into emails (missed and skipped shown in the app) |
+
+## Step 9: the rest of accounts (needs the worker)
+
+| | Task |
+| --- | --- |
+| | Password reset |
+| | Profile: name, phone, time zone, reminder emails |
+| | Change email and change password |
+| | Signed-in devices, sign out one or all |
+| | Account deletion with the 7-day grace period, and restore |
+
+## Step 10: the frontend
+
+| | Task |
+| --- | --- |
+| | Vite + React + TypeScript skeleton, ESLint + Prettier, API types generated from OpenAPI, CI job |
+| | Sign-up, confirm, sign-in, sign-out pages |
+| | Main screen: searches, the applications list, the pipeline cards |
+| | Add an application with autofill; detail view with history, notes and events |
+| | Upcoming panel and reminder statuses |
+| | Profile and settings |
+
+## Step 11: production and the move from the old app (decision 8)
+
+| | Task |
+| --- | --- |
+| | Production compose file: Caddy (serving the frontend and `/api`), API, worker, Postgres |
+| | SES: verify the domain (SPF, DKIM, DMARC), leave the sandbox |
+| | Nightly backups to S3, and a tested restore |
+| | Conversion script from the old database, rehearsed on a restored backup |
+| | Preview on a separate address, then the cutover |
+| | Branch protection on `main` requiring CI |
+
+## Later (purpose §4)
+
+Company logos · drafts of unfinished applications · moving an application to another term · Google sign-in · demo account · key points of a posting · the Ask assistant (agent service, pgvector) · resume and cover letter per application · salary · CSV export and import · calendar export (`.ics`) · the full-time version · the future app.
