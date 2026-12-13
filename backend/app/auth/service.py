@@ -6,6 +6,7 @@ survive a failure (see failed_sign_in).
 """
 
 import zoneinfo
+from dataclasses import replace
 
 from email_validator import EmailNotValidError, validate_email
 from psycopg import Connection
@@ -34,6 +35,17 @@ PERSISTENT_LIFETIME = "30 days"  # "Keep me signed in"
 BROWSER_LIFETIME = "12 hours"  # otherwise
 VERIFY_LINK_LIFETIME = "48 hours"
 VERIFY_LINKS_PER_HOUR = 3
+
+# onboarding (purpose.md, section 2)
+
+
+def complete_onboarding(conn: Conn, user: CurrentUser, mode: str) -> CurrentUser:
+    """Save the survey answer. 409 if it was already given: the survey is shown only once."""
+    onboarded_at = repository.mark_onboarded(conn, user.id, mode)
+    if onboarded_at is None:
+        raise ApiError(409, "already_onboarded", "You've already answered the welcome survey.")
+    return replace(user, mode=mode, onboarded_at=onboarded_at)
+
 
 # sessions
 

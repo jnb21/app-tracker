@@ -4,6 +4,8 @@ Each function takes the request's connection and returns plain values or models.
 commits or raises ApiError: those decisions belong to service.py.
 """
 
+from datetime import datetime
+
 from psycopg import Connection
 from psycopg.rows import TupleRow, class_row
 
@@ -32,6 +34,19 @@ def create_account(conn: Conn, email: str, password_hash: str, time_zone: str) -
         ).fetchone()
     )
     return int(row[0])
+
+
+def mark_onboarded(conn: Conn, user_id: int, mode: str) -> datetime | None:
+    """Save the survey answer, once. None if the user was already onboarded."""
+    row = conn.execute(
+        """
+        UPDATE users SET mode = %s, onboarded_at = now(), updated_at = now()
+        WHERE id = %s AND onboarded_at IS NULL
+        RETURNING onboarded_at
+        """,
+        (mode, user_id),
+    ).fetchone()
+    return None if row is None else row[0]
 
 
 def replace_unverified_password(

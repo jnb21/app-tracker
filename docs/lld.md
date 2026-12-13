@@ -105,7 +105,7 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | POST | `/auth/password-reset/confirm` | Set a new password with the link, ending every session | |
 | GET | `/me` | The signed-in user | ✅ |
 | PATCH | `/me` | Display name, phone, time zone, reminder emails | |
-| POST | `/me/onboarding` | The survey answer (`mode`) and the first search | |
+| POST | `/me/onboarding` | The survey answer (`mode`) and the first search, once | ✅ |
 | POST | `/me/email` | Change email: a link to the new address | |
 | POST | `/auth/confirm-email-change` | Use that link | |
 | POST | `/me/password` | Change password, ending the other sessions | |
@@ -308,6 +308,7 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 403 | `email_not_confirmed` | Right password, email not confirmed yet |
 | 400 | `invalid_link` | A link token that is unknown, used or expired |
 | 404 | `not_found` | Unknown URL, or something that isn't yours |
+| 409 | `already_onboarded` | The welcome survey was already answered |
 | 409 | `search_exists` | A search for this term already exists |
 | 409 | `search_not_empty` | Deleting a search that has applications (archive it instead) |
 | 409 | `possible_duplicate` | Same company and role in this search (planned) |
