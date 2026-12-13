@@ -78,3 +78,14 @@ def mark_failed(conn: Connection[TupleRow], email_id: int, error: str) -> None:
         """,
         (error, email_id),
     )
+
+
+def delete_old_emails(conn: Connection[TupleRow]) -> int:
+    """Sent emails after 30 days, failed ones after 90 (data-model.md, section 11)."""
+    return conn.execute(
+        """
+        DELETE FROM email_outbox
+        WHERE (status = 'sent' AND sent_at < now() - interval '30 days')
+           OR (status = 'failed' AND created_at < now() - interval '90 days')
+        """
+    ).rowcount

@@ -1,4 +1,4 @@
-"""The worker process (decision 5, lld.md section 5): sends the outbox.
+"""The worker process (decision 5, lld.md section 5): sends the outbox, and cleans up hourly.
 
 Run with `uv run python -m app.email.worker`. Stops cleanly on Ctrl-C or SIGTERM (docker stop):
 the email being sent finishes first.
@@ -7,29 +7,56 @@ the email being sent finishes first.
 import logging
 import signal
 import threading
+import time
+from collections.abc import Callable
 
 import psycopg
+from psycopg import Connection
+from psycopg.rows import TupleRow
 
+from app.auth import service as auth_service
 from app.config import get_settings
+from app.email import service as email_service
 from app.email.senders import ConsoleSender, Sender
 from app.email.service import send_due_email
 
 logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 5
+HOUSEKEEPING_SECONDS = 60 * 60
+
+# Each feature deletes what it no longer needs (data-model.md, "Housekeeping"). Purging deleted
+# accounts and soft-deleted applications is added with those features (steps 9 and 7).
+CLEANUPS: tuple[Callable[[Connection[TupleRow]], dict[str, int]], ...] = (
+    auth_service.delete_expired,
+    email_service.delete_expired,
+)
+
+
+def housekeeping(conn: Connection[TupleRow]) -> None:
+    """One transaction per feature, so one failing cleanup doesn't undo the others."""
+    for cleanup in CLEANUPS:
+        with conn.transaction():
+            deleted = cleanup(conn)
+        logger.info("Housekeeping deleted %s", ", ".join(f"{n} {t}" for t, n in deleted.items()))
 
 
 def run(conninfo: str, sender: Sender, stop: threading.Event) -> None:
-    """Send every due email, then wait POLL_SECONDS, until `stop` is set.
+    """Send every due email, then wait POLL_SECONDS, until `stop` is set. Housekeeping runs at
+    the start and then every HOUSEKEEPING_SECONDS.
 
     If the database goes away, wait and reconnect. Any other error is a bug and ends the process,
     so it's visible (compose restarts it).
     """
+    next_housekeeping = time.monotonic()
     while not stop.is_set():
         try:
             with psycopg.connect(conninfo, autocommit=True) as conn:
                 logger.info("Connected to the database")
                 while not stop.is_set():
+                    if time.monotonic() >= next_housekeeping:
+                        housekeeping(conn)
+                        next_housekeeping = time.monotonic() + HOUSEKEEPING_SECONDS
                     while not stop.is_set() and send_due_email(conn, sender):
                         pass
                     stop.wait(POLL_SECONDS)
