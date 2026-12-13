@@ -67,7 +67,7 @@ backend/app/
 ├── migrations/        ✅ 001–012
 ├── auth/              ✅ accounts and sessions
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
-│   ├── + passwords.py     helper: Argon2id, legacy bcrypt, the rules for new passwords
+│   ├── + passwords.py     helper: Argon2id, the rules for new passwords
 │   ├── + rate_limits.py   helper: the sign-up and sign-in limits (their SQL is in repository.py)
 │   ├── + tokens.py        helper: random tokens and their SHA-256
 │   ├── + cookies.py       helper: the session cookie (HTTP, used by routes only)
@@ -185,7 +185,7 @@ sequenceDiagram
     else unconfirmed email
         A-->>B: 403 email_not_confirmed
     else right password
-        A->>D: clear failures. If bcrypt: store an Argon2id hash. Create a session
+        A->>D: clear failures. If the hash is outdated: store a new one. Create a session
         A-->>B: 200 + Set-Cookie
     end
 ```

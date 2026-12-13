@@ -1,4 +1,4 @@
-"""The rules for accounts and sessions (decisions 4, 8, 9 and 10).
+"""The rules for accounts and sessions (decisions 4, 9 and 10).
 
 Called by routes.py with plain values, never with HTTP objects, so the worker and the tests can
 use it too. Raises ApiError for expected problems. Never commits, except for one write that must
@@ -158,7 +158,7 @@ def verify_email(
     return start_session(conn, user_id, keep_signed_in, user_agent, ip)
 
 
-# sign-in (data-model.md, section 4; decisions 8 and 9)
+# sign-in (data-model.md, section 4; decision 9)
 
 
 def failed_sign_in(conn: Conn, email: str, network: str) -> ApiError:

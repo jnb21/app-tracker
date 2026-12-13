@@ -77,7 +77,7 @@ Only Caddy is reachable from the internet (ports 80 and 443). The API, the worke
 | 8 containers: Caddy, nginx web, API, internal API, agent, agent worker, Postgres | **4 to start:** Caddy, API, worker, Postgres. The agent comes back with the AI features | Simple over clever. Each part has to earn its place |
 | nginx container serving the frontend and proxying `/api` and `/agent` | **Caddy does both**: it serves the built files and proxies `/api` | One proxy instead of two in a row |
 | JWT access tokens + rotating refresh tokens, plus cookie sessions | **Server-side cookie sessions only** | 4 |
-| bcrypt | **Argon2id** (bcrypt accepted once for migrated accounts) | 4, 8 |
+| bcrypt | **Argon2id** | 4 |
 | Email sent directly with Resend | **Postgres outbox + worker + SES** | 5 |
 | No reminders | **Reminders** planned from events, sent by the worker | 5, core job 4 |
 | CORS between origins | **Same origin**: no CORS. CSRF checked with the `Origin` header | 4 |
@@ -100,7 +100,7 @@ Only Caddy is reachable from the internet (ports 80 and 443). The API, the worke
 
 - **One EC2 server** in ca-central-1, running Docker Compose (as the old app does). The production compose file lives in `deploy/aws/`.
 - **Deploying:** build the images, run `docker compose up -d`. The API applies new migrations at startup, under the advisory lock.
-- **Moving from the old app:** decision 8 (rehearse the data move from a backup, preview on another address, one planned cutover).
+- **The old app:** no data transfer for now. apptracker.fyi moves to the new app once it's ready (decision 8).
 - **Backups:** nightly `pg_dump` to S3, kept as in the old app, and tested by actually restoring one.
 
 ## 7. Cross-cutting concerns

@@ -1,15 +1,15 @@
-"""Sign-in (decisions 4, 8 and 9) and resending the confirmation link (decision 10)."""
+"""Sign-in (decisions 4 and 9) and resending the confirmation link (decision 10)."""
 
 from typing import Any
 
-import bcrypt
 import psycopg
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 
 from app.auth import service
 from app.auth.cookies import COOKIE_NAME
-from app.auth.passwords import hash_password
+from app.auth.passwords import hash_password, needs_rehash
 from app.config import get_settings
 
 ORIGIN = {"Origin": "https://testserver"}
@@ -100,28 +100,31 @@ def test_unconfirmed_email_is_refused_only_with_the_right_password(client: TestC
     assert run("SELECT count(*) FROM sessions") == [(0,)]
 
 
-# the upgrade from the old app's bcrypt hashes (decision 8)
+# upgrading a hash made with weaker settings than today's
 
 
-def test_legacy_bcrypt_password_signs_in_and_is_upgraded(client: TestClient) -> None:
-    legacy = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
-    add_user(password_hash=legacy)
+def weak_hash() -> str:
+    return PasswordHasher(time_cost=1, memory_cost=8192).hash(PASSWORD)
+
+
+def test_weak_hash_signs_in_and_is_upgraded(client: TestClient) -> None:
+    add_user(password_hash=weak_hash())
 
     response = sign_in(client)
 
     assert response.status_code == 200
     [(stored,)] = run("SELECT password_hash FROM users")
-    assert stored.startswith("$argon2id$")
+    assert not needs_rehash(stored)
     assert sign_in(client).status_code == 200  # the new hash works too
 
 
 def test_failed_sign_in_does_not_upgrade_the_hash(client: TestClient) -> None:
-    legacy = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
-    add_user(password_hash=legacy)
+    weak = weak_hash()
+    add_user(password_hash=weak)
 
     sign_in(client, password="not my password at all")
 
-    assert run("SELECT password_hash FROM users") == [(legacy,)]
+    assert run("SELECT password_hash FROM users") == [(weak,)]
 
 
 # rate limits on failed sign-ins
