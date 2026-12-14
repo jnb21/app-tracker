@@ -7,13 +7,14 @@ survive a failure (see failed_sign_in).
 
 import zoneinfo
 from dataclasses import replace
+from datetime import datetime, timedelta
 
 from email_validator import EmailNotValidError, validate_email
-from psycopg import Connection
+from psycopg import Connection, errors
 from psycopg.rows import TupleRow
 
 from app.auth import repository
-from app.auth.models import CurrentUser, ReminderRecipient
+from app.auth.models import CurrentUser, ReminderRecipient, SessionInfo
 from app.auth.passwords import (
     check_new_password,
     hash_password,
@@ -216,6 +217,184 @@ def login(
     return start_session(conn, account.id, body.keep_signed_in, user_agent, network)
 
 
+# password reset (lld.md, section 2)
+
+RESET_LINK_LIFETIME = "1 hour"
+RESET_LINKS_PER_HOUR = 3
+RESET_REQUESTED = "If an account uses this email, we've sent it a link to reset the password."
+
+
+def request_password_reset(conn: Conn, raw_email: str) -> str:
+    """The same answer whether or not the email has an account (decision 9)."""
+    account = repository.find_account(conn, raw_email.strip().lower())
+    if (
+        account is not None
+        and account.deletion_requested_at is None
+        and repository.emails_last_hour(conn, account.id, "reset_password") < RESET_LINKS_PER_HOUR
+    ):
+        token = new_token()
+        repository.replace_token(
+            conn, account.id, "reset_password", token_hash(token), RESET_LINK_LIFETIME
+        )
+        queue_email(
+            conn,
+            account.id,
+            "reset_password",
+            account.email,
+            "Reset your App Tracker password",
+            {"link": f"{get_settings().public_origin}/reset-password?token={token}"},
+        )
+    return RESET_REQUESTED
+
+
+def reset_password(conn: Conn, token: str, new_password: str) -> None:
+    """Use the link once, set the new password and sign out every device. Opening the link
+    proves the inbox, so the email counts as confirmed too."""
+    used = repository.use_token(conn, token_hash(token), "reset_password")
+    account = repository.find_account_by_id(conn, used[0]) if used else None
+    if account is None:
+        raise ApiError(
+            400, "invalid_link", "This link is invalid or has expired. Request a new one."
+        )
+    check_new_password(new_password, account.email)
+    repository.replace_password_hash(conn, account.id, hash_password(new_password))
+    repository.mark_email_verified(conn, account.id)
+    repository.delete_all_sessions(conn, account.id)
+
+
+# changing the password or the email (the current password is required)
+
+
+def check_current_password(conn: Conn, user: CurrentUser, password: str) -> None:
+    account = repository.find_account_by_id(conn, user.id)
+    if account is None or not verify_password(account.password_hash, password):
+        raise ApiError(403, "wrong_password", "Your current password is incorrect.")
+
+
+def change_password(conn: Conn, user: CurrentUser, current: str, new_password: str) -> None:
+    """Signs out every other device; this one stays signed in."""
+    check_current_password(conn, user, current)
+    check_new_password(new_password, user.email)
+    repository.replace_password_hash(conn, user.id, hash_password(new_password))
+    repository.delete_all_sessions(conn, user.id, keep_session_id=user.session_id)
+
+
+EMAIL_CHANGE_LIFETIME = "24 hours"
+EMAIL_CHANGE_REQUESTED = "Check the new inbox: we've sent it a link to confirm the change."
+
+
+def request_email_change(conn: Conn, user: CurrentUser, raw_email: str, password: str) -> str:
+    """Send a confirmation link to the new address. If another account already uses it, nothing
+    is sent but the answer is the same, so this can't be used to find out who has an account."""
+    check_current_password(conn, user, password)
+    new_email = normalize_email(raw_email)
+    if new_email == user.email:
+        raise ApiError(422, "same_email", "That's already your email address.")
+    if (
+        repository.find_account(conn, new_email) is None
+        and repository.emails_last_hour(conn, user.id, "change_email") < RESET_LINKS_PER_HOUR
+    ):
+        token = new_token()
+        repository.replace_token(
+            conn, user.id, "change_email", token_hash(token), EMAIL_CHANGE_LIFETIME, new_email
+        )
+        queue_email(
+            conn,
+            user.id,
+            "change_email",
+            new_email,
+            "Confirm your new email for App Tracker",
+            {"link": f"{get_settings().public_origin}/confirm-email-change?token={token}"},
+        )
+    return EMAIL_CHANGE_REQUESTED
+
+
+def confirm_email_change(conn: Conn, token: str) -> None:
+    """Use the link once and switch the address. The old address is told, in case it wasn't the
+    owner's doing."""
+    used = repository.use_token(conn, token_hash(token), "change_email")
+    account = repository.find_account_by_id(conn, used[0]) if used else None
+    if used is None or account is None or used[1] is None:
+        raise ApiError(
+            400, "invalid_link", "This link is invalid or has expired. Request a new one."
+        )
+    new_email = used[1]
+    try:
+        repository.change_email(conn, account.id, new_email)
+    except errors.UniqueViolation as e:
+        raise ApiError(409, "email_taken", "Another account uses this email now.") from e
+    queue_email(
+        conn,
+        account.id,
+        "email_change_notice",
+        account.email,
+        "Your App Tracker email was changed",
+        {"new_email": new_email, "reset_link": f"{get_settings().public_origin}/forgot-password"},
+    )
+
+
+# the profile
+
+
+def update_profile(conn: Conn, user: CurrentUser, changes: dict[str, object]) -> CurrentUser:
+    """Name, phone, time zone and the reminder emails switch. Returns the updated user."""
+    if "time_zone" in changes:
+        changes["time_zone"] = check_time_zone(str(changes["time_zone"]))
+    if changes:
+        repository.update_profile(conn, user.id, changes)
+    return replace(user, **changes)  # type: ignore[arg-type]  # keys are profile fields
+
+
+# signed-in devices
+
+
+def list_sessions(conn: Conn, user: CurrentUser) -> list[SessionInfo]:
+    return repository.list_sessions(conn, user.id)
+
+
+def end_other_session(conn: Conn, user: CurrentUser, session_id: int) -> None:
+    if not repository.delete_user_session(conn, user.id, session_id):
+        raise ApiError(404, "not_found", "This session doesn't exist.")
+
+
+def end_all_sessions(conn: Conn, user: CurrentUser) -> None:
+    """Every device, this one included."""
+    repository.delete_all_sessions(conn, user.id)
+
+
+# account deletion, with a 7-day grace period (data-model.md, section 1)
+
+GRACE_PERIOD = timedelta(days=7)
+
+
+def request_deletion(conn: Conn, user: CurrentUser, password: str) -> datetime:
+    """Start the grace period, sign out everywhere and send the notice. Returns the final date."""
+    check_current_password(conn, user, password)
+    requested_at = one(repository.set_deletion_requested(conn, user.id, True))
+    repository.delete_all_sessions(conn, user.id)
+    final = requested_at + GRACE_PERIOD
+    local = final.astimezone(zoneinfo.ZoneInfo(user.time_zone))
+    queue_email(
+        conn,
+        user.id,
+        "deletion_notice",
+        user.email,
+        "Your App Tracker account will be deleted",
+        {
+            "final_date": f"{local:%A, %B} {local.day}, {local.year}",
+            "sign_in_link": f"{get_settings().public_origin}/sign-in",
+        },
+    )
+    return final
+
+
+def restore_account(conn: Conn, user: CurrentUser) -> CurrentUser:
+    if user.deletion_requested_at is None:
+        raise ApiError(409, "not_pending_deletion", "This account isn't being deleted.")
+    repository.set_deletion_requested(conn, user.id, False)
+    return replace(user, deletion_requested_at=None)
+
+
 # housekeeping (run hourly by the worker)
 
 
@@ -225,4 +404,5 @@ def delete_expired(conn: Conn) -> dict[str, int]:
         "sessions": repository.delete_expired_sessions(conn),
         "auth_tokens": repository.delete_old_tokens(conn),
         "rate_limit_events": repository.delete_old_rate_limit_events(conn),
+        "users": repository.delete_accounts_past_grace(conn),
     }

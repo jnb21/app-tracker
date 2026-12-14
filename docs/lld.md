@@ -101,18 +101,18 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | POST | `/auth/verify-email/resend` | A new confirmation link. Always 202 | ✅ |
 | POST | `/auth/login` | Sign in | ✅ |
 | POST | `/auth/logout` | End this session | ✅ |
-| POST | `/auth/password-reset/request` | Email a reset link. Always 202 | |
-| POST | `/auth/password-reset/confirm` | Set a new password with the link, ending every session | |
+| POST | `/auth/password-reset/request` | Email a reset link. Always 202 | ✅ |
+| POST | `/auth/password-reset/confirm` | Set a new password with the link, ending every session | ✅ |
 | GET | `/me` | The signed-in user | ✅ |
-| PATCH | `/me` | Display name, phone, time zone, reminder emails | |
+| PATCH | `/me` | Display name, phone, time zone, reminder emails | ✅ |
 | POST | `/me/onboarding` | The survey answer (`mode`) and the first search, once | ✅ |
-| POST | `/me/email` | Change email: a link to the new address | |
-| POST | `/auth/confirm-email-change` | Use that link | |
-| POST | `/me/password` | Change password, ending the other sessions | |
-| GET | `/me/sessions` | Signed-in devices | |
-| DELETE | `/me/sessions/{id}`, POST `/me/sessions/revoke-all` | Sign out one device, or all of them | |
-| DELETE | `/me` | Request deletion (7-day grace period) | |
-| POST | `/me/restore` | Cancel a pending deletion | |
+| POST | `/me/email` | Change email: a link to the new address | ✅ |
+| POST | `/auth/confirm-email-change` | Use that link | ✅ |
+| POST | `/me/password` | Change password, ending the other sessions | ✅ |
+| GET | `/me/sessions` | Signed-in devices | ✅ |
+| DELETE | `/me/sessions/{id}`, POST `/me/sessions/revoke-all` | Sign out one device, or all of them | ✅ |
+| DELETE | `/me` | Request deletion (7-day grace period) | ✅ |
+| POST | `/me/restore` | Cancel a pending deletion | ✅ |
 
 **Tracker**
 
@@ -306,6 +306,8 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 401 | `not_signed_in` | No valid session |
 | 401 | `invalid_credentials` | Wrong email or password |
 | 403 | `bad_origin` | A request that changes data, from another site |
+| 403 | `wrong_password` | The current password, needed to change the password or email or to delete the account, is wrong |
+| 403 | `deletion_pending` | The account is in its 7-day deletion grace period: only `/me`, restore and sign-out work |
 | 403 | `email_not_confirmed` | Right password, email not confirmed yet |
 | 400 | `invalid_link` | A link token that is unknown, used or expired |
 | 400 | `invalid_cursor` | A page cursor that is malformed or made for another sort |
@@ -315,11 +317,14 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 409 | `search_not_empty` | Deleting a search that has applications (archive it instead) |
 | 409 | `same_stage` | Moving an application to the stage it's already at |
 | 409 | `nothing_to_undo` | No move in the last 10 minutes (the first history row can't be undone) |
+| 409 | `email_taken` | Confirming an email change after another account took that address |
+| 409 | `not_pending_deletion` | Restoring an account that isn't being deleted |
 | 409 | `possible_duplicate` | Same company and role in this search (send `confirm_duplicate` to save anyway) |
 | 422 | `posting_unavailable` | Autofill couldn't fetch the page, or it isn't allowed (the reason is only logged) |
 | 422 | `invalid_input` | Fields missing or of the wrong type (with `fields`) |
 | 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
 | 422 | `date_in_future` | An applied date or a move dated after the user's today |
+| 422 | `same_email` | Changing the email to the one already in use |
 | 429 | `rate_limited` | Too many attempts (with `Retry-After`) |
 | 500 | `internal_error` | A bug. Details are only in the server log |
 | 503 | `database_unavailable` | The database can't be reached |

@@ -1,0 +1,9 @@
+Hi,
+
+The email address of your App Tracker account was just changed to $new_email. Emails will go there from now on.
+
+If you didn't do this, reset your password right away from:
+
+$reset_link
+
+App Tracker

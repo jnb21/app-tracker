@@ -13,8 +13,11 @@ class CurrentUser:
     display_name: str | None
     mode: str
     time_zone: str  # an IANA name, e.g. America/Toronto: "today" is the user's today
+    phone: str | None
+    reminder_emails: bool
     email_verified_at: datetime | None
     onboarded_at: datetime | None
+    deletion_requested_at: datetime | None
     session_id: int
 
 
@@ -36,3 +39,15 @@ class ReminderRecipient:
     email: str
     time_zone: str
     can_receive: bool  # email confirmed, reminder emails on, no deletion pending
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    """A signed-in browser, for the "Signed-in devices" list."""
+
+    id: int
+    persistent: bool
+    created_at: datetime
+    last_seen_at: datetime
+    user_agent: str | None
+    ip: str | None

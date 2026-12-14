@@ -70,6 +70,18 @@ def replan(conn: Conn, user: CurrentUser, event: Event) -> None:
         repository.cancel_pending_reminders(conn, event.id)
 
 
+def replan_user(conn: Conn, user: CurrentUser) -> None:
+    """Recompute every scheduled event's reminders: after a time-zone change, or a restored
+    account."""
+    for event in repository.scheduled_events_of_user(conn, user.id):
+        replan(conn, user, event)
+
+
+def cancel_user_reminders(conn: Conn, user_id: int) -> None:
+    """An account being deleted gets no more reminders."""
+    repository.cancel_pending_reminders_of_user(conn, user_id)
+
+
 # events
 
 

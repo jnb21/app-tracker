@@ -22,6 +22,12 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Not a listening address: the shared bucket for client addresses that can't be read.
 UNKNOWN_CLIENT = "0.0.0.0"  # noqa: S104
 
+ALLOWED_DURING_DELETION = {
+    ("GET", "/api/me"),
+    ("POST", "/api/me/restore"),
+    ("POST", "/api/auth/logout"),
+}
+
 
 def check_origin(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> None:
     """Refuse requests that change data unless they come from our own site (CSRF, decision 4).
@@ -38,8 +44,24 @@ def check_origin(request: Request, settings: Annotated[Settings, Depends(get_set
 def current_user(
     request: Request, db: Annotated[Connection[TupleRow], Depends(get_db)]
 ) -> CurrentUser:
-    """The signed-in user, or 401. Every route that touches a user's data depends on this."""
-    return service.authenticate(db, request.cookies.get(COOKIE_NAME))
+    """The signed-in user, or 401. Every route that touches a user's data depends on this.
+
+    During the 7-day deletion grace period, only "restore or sign out" is possible: any other
+    route is 403 deletion_pending (data-model.md, section 1).
+    """
+    user = service.authenticate(db, request.cookies.get(COOKIE_NAME))
+    if (
+        user.deletion_requested_at is not None
+        and (
+            request.method,
+            request.url.path,
+        )
+        not in ALLOWED_DURING_DELETION
+    ):
+        raise ApiError(
+            403, "deletion_pending", "This account is being deleted. Restore it to continue."
+        )
+    return user
 
 
 def client_network(request: Request) -> str:

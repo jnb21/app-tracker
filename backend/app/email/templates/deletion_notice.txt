@@ -1,0 +1,9 @@
+Hi,
+
+Your App Tracker account will be deleted for good on $final_date, with everything in it.
+
+Changed your mind? Sign in before then and choose "Restore my account":
+
+$sign_in_link
+
+App Tracker
