@@ -1,0 +1,7 @@
+Hi,
+
+A reminder: $what with $company ($role) is $when.
+$link_line
+Good luck!
+
+App Tracker

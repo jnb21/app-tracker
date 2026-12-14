@@ -120,7 +120,7 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | --- | --- | --- | --- |
 | GET, POST | `/searches` | List (newest term first, archived hidden) / create | ✅ |
 | PATCH, DELETE | `/searches/{id}` | Rename or archive / delete (only when empty) | ✅ |
-| GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" | |
+| GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" | ✅ |
 | POST | `/searches/{id}/applications` | Create (with the duplicate warning) and the first history row | ✅ |
 | GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`, `limit`) | ✅ |
 | GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | ✅ |
@@ -130,12 +130,12 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | POST | `/applications/bulk` | Change the stage of, or delete, several at once | ✅ |
 | GET | `/applications/{id}/history` | The dated stage history | ✅ |
 | PATCH | `/stage-changes/{id}` | Correct when a move happened (`happened_on`) | ✅ |
-| GET, POST | `/applications/{id}/notes` | List / add | |
-| PATCH, DELETE | `/notes/{id}` | Edit / delete | |
-| GET, POST | `/applications/{id}/events` | List / add (plans its reminders) | |
-| GET | `/searches/{id}/events?upcoming=7d` | The "Upcoming" panel | |
-| PATCH, DELETE | `/events/{id}` | Reschedule, mark done or cancel (replans or cancels reminders) / delete | |
-| POST | `/postings/preview` | Fetch a posting link and return the fields it found (autofill) | |
+| GET, POST | `/applications/{id}/notes` | List / add | ✅ |
+| PATCH, DELETE | `/notes/{id}` | Edit / delete | ✅ |
+| GET, POST | `/applications/{id}/events` | List / add (plans its reminders) | ✅ |
+| GET | `/searches/{id}/events?days=7` | The "Upcoming" panel | ✅ |
+| PATCH, DELETE | `/events/{id}` | Reschedule, mark done or cancel (replans or cancels reminders) / delete | ✅ |
+| POST | `/postings/preview` | Fetch a posting link and return the fields it found (autofill) | ✅ |
 
 ## 3. Key flows
 
@@ -316,6 +316,7 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 409 | `same_stage` | Moving an application to the stage it's already at |
 | 409 | `nothing_to_undo` | No move in the last 10 minutes (the first history row can't be undone) |
 | 409 | `possible_duplicate` | Same company and role in this search (send `confirm_duplicate` to save anyway) |
+| 422 | `posting_unavailable` | Autofill couldn't fetch the page, or it isn't allowed (the reason is only logged) |
 | 422 | `invalid_input` | Fields missing or of the wrong type (with `fields`) |
 | 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
 | 422 | `date_in_future` | An applied date or a move dated after the user's today |

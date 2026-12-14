@@ -305,3 +305,38 @@ def soft_delete_many(conn: Conn, user_id: int, application_ids: list[int]) -> in
         """,
         (application_ids, user_id),
     ).rowcount
+
+
+# the summary (counts and "needs attention")
+
+
+def stage_counts(conn: Conn, user_id: int, search_id: int) -> dict[str, int]:
+    rows = conn.execute(
+        """
+        SELECT stage, count(*) FROM applications
+        WHERE search_id = %s AND user_id = %s AND deleted_at IS NULL
+        GROUP BY stage
+        """,
+        (search_id, user_id),
+    ).fetchall()
+    return {str(stage): int(n) for stage, n in rows}
+
+
+def no_response(
+    conn: Conn, user_id: int, search_id: int, days: int, limit: int
+) -> list[ApplicationSummary]:
+    """Still "applied" with no stage change for `days` days: oldest first."""
+    with conn.cursor(row_factory=class_row(ApplicationSummary)) as cur:
+        return cur.execute(
+            """
+            SELECT id, search_id, company, role, location, work_mode, posting_url, stage,
+                   stage_changed_at, applied_on, created_at, updated_at,
+                   NULL AS cursor_value
+            FROM applications
+            WHERE search_id = %s AND user_id = %s AND deleted_at IS NULL
+              AND stage = 'applied' AND stage_changed_at < now() - make_interval(days => %s)
+            ORDER BY stage_changed_at, id
+            LIMIT %s
+            """,
+            (search_id, user_id, days, limit),
+        ).fetchall()

@@ -11,7 +11,7 @@ from app.auth.passwords import hash_password
 from app.config import get_settings
 from app.email.senders import ConsoleSender, Sender
 from app.email.service import TEMPLATES_DIR, render_body
-from tests.db_helpers import Conn, add_user, insert
+from tests.db_helpers import Conn
 
 ORIGIN = {"Origin": "https://testserver"}
 PASSWORD = "correct horse battery staple"
@@ -63,14 +63,12 @@ def test_an_unknown_template_is_refused(name: str) -> None:
 
 @pytest.mark.parametrize("template", TEMPLATES)
 def test_every_template_file_is_allowed_by_the_outbox(db: Conn, template: str) -> None:
-    insert(
-        db,
-        "email_outbox",
-        user_id=add_user(db),
-        template=template,
-        to_address="jordan@uni.ca",
-        subject="A subject",
-    )
+    [(definition,)] = db.execute(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conname = 'email_outbox_template_check'"
+    ).fetchall()
+
+    assert f"'{template}'" in str(definition)
 
 
 def test_what_sign_up_queues_renders(client: TestClient) -> None:

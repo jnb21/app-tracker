@@ -20,6 +20,7 @@ from app.applications.schemas import (
     Sort,
     Stage,
     StageChangeResponse,
+    SummaryResponse,
     UpdateApplicationRequest,
 )
 from app.auth.dependencies import current_user
@@ -122,3 +123,15 @@ def bulk_change(body: BulkRequest, user: User, db: Db) -> BulkResponse:
     """Move or delete several applications in one transaction: all of them, or none."""
     changed = service.bulk_change(db, user, body.ids, body.action, body.stage, body.happened_on)
     return BulkResponse(changed=changed)
+
+
+@router.get("/searches/{search_id}/summary")
+def summary(search_id: Id, user: User, db: Db) -> SummaryResponse:
+    """The pipeline cards (a count per stage) and "needs attention": applications still at
+    applied after 30 days without a response."""
+    counts, stalled = service.summary(db, user, search_id)
+    return SummaryResponse(
+        total=sum(counts.values()),
+        counts=counts,
+        no_response=[ApplicationSummaryResponse.of(a) for a in stalled],
+    )

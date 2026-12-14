@@ -9,7 +9,7 @@ from datetime import datetime
 from psycopg import Connection
 from psycopg.rows import TupleRow, class_row
 
-from app.auth.models import Account, CurrentUser
+from app.auth.models import Account, CurrentUser, ReminderRecipient
 from app.db import one
 
 Conn = Connection[TupleRow]
@@ -34,6 +34,19 @@ def create_account(conn: Conn, email: str, password_hash: str, time_zone: str) -
         ).fetchone()
     )
     return int(row[0])
+
+
+def find_reminder_recipient(conn: Conn, user_id: int) -> ReminderRecipient | None:
+    with conn.cursor(row_factory=class_row(ReminderRecipient)) as cur:
+        return cur.execute(
+            """
+            SELECT email, time_zone,
+                   email_verified_at IS NOT NULL AND reminder_emails
+                   AND deletion_requested_at IS NULL AS can_receive
+            FROM users WHERE id = %s
+            """,
+            (user_id,),
+        ).fetchone()
 
 
 def mark_onboarded(conn: Conn, user_id: int, mode: str) -> datetime | None:

@@ -32,8 +32,8 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | | Task | PR |
 | --- | --- | --- |
 | ✅ | Console sender (dev and tests) and plain-text templates. The SES sender moved to step 11 | #16 |
-| 🔄 | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible. Clear secret links from `params` once an email is sent | |
-| 🔄 | Worker: hourly housekeeping (sessions, tokens, rate-limit rows, outbox). Purging accounts and applications comes with those features | |
+| ✅ | Worker: send the outbox with retries, `FOR UPDATE SKIP LOCKED`, failures visible. Clear secret links from `params` once an email is sent | #17 |
+| ✅ | Worker: hourly housekeeping (sessions, tokens, rate-limit rows, outbox). Purging accounts and applications comes with those features | #18 |
 
 ## Step 7: the tracker (core jobs 1–3)
 
@@ -43,19 +43,19 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | ✅ | Onboarding survey (`mode`) and the first search |
 | ✅ | Applications: create (duplicate warning), detail, edit, soft delete and undo; housekeeping purges them after 30 days |
 | ✅ | Applications list: filters, search (including notes), sort, pages |
-| 🔄 | Stages: move, history, undo the last move, correct a date |
-| 🔄 | Bulk stage changes and deletes |
-| | Summary: counts per stage, "needs attention" (including no response in 30 days) |
-| | Notes |
-| | Autofill: fetch a posting link safely (time and size limits, public addresses only), extract the fields |
+| ✅ | Stages: move, history, undo the last move, correct a date |
+| ✅ | Bulk stage changes and deletes |
+| 🔄 | Summary: counts per stage, "needs attention" (including no response in 30 days) |
+| 🔄 | Notes |
+| 🔄 | Autofill: fetch a posting link safely (time and size limits, public addresses only), extract the fields without AI |
 
 ## Step 8: events and reminders (core job 4)
 
 | | Task |
 | --- | --- |
-| | Events: add, reschedule, done, cancel, the "Upcoming" panel |
-| | Planning reminders (48 h before, the morning of, in the user's time zone) |
-| | Worker: turn due reminders into emails (missed and skipped shown in the app) |
+| 🔄 | Events: add, reschedule, done, cancel, the "Upcoming" panel |
+| 🔄 | Planning reminders (48 h before, the morning of, in the user's time zone) |
+| 🔄 | Worker: turn due reminders into emails (missed and skipped shown in the app) |
 
 ## Step 9: the rest of accounts (needs the worker)
 
