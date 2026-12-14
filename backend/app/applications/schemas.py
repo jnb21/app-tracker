@@ -164,3 +164,9 @@ class BulkRequest(BaseModel):
 
 class BulkResponse(BaseModel):
     changed: int
+
+
+class SummaryResponse(BaseModel):
+    total: int
+    counts: dict[str, int]  # every stage, zeros included
+    no_response: list[ApplicationSummaryResponse]  # "applied", unchanged for 30+ days, oldest first

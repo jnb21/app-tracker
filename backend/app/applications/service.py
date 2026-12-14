@@ -265,6 +265,23 @@ def bulk_change(
     return len(moving)
 
 
+# the summary: the pipeline cards and "needs attention"
+
+STAGES = ("saved", "applied", "online_assessment", "interviewing",
+          "offer", "accepted", "rejected", "withdrawn")  # fmt: skip
+NO_RESPONSE_DAYS = 30  # data-model.md, section 6: "no response" is a flag, never a stage
+
+
+def summary(
+    conn: Conn, user: CurrentUser, search_id: int
+) -> tuple[dict[str, int], list[ApplicationSummary]]:
+    """Every stage's count (zeros included), and up to 20 applications with no response."""
+    searches_service.get_search(conn, user.id, search_id)  # 404 if it isn't the user's
+    counts = repository.stage_counts(conn, user.id, search_id)
+    stalled = repository.no_response(conn, user.id, search_id, NO_RESPONSE_DAYS, limit=20)
+    return {stage: counts.get(stage, 0) for stage in STAGES}, stalled
+
+
 # housekeeping (run hourly by the worker)
 
 
