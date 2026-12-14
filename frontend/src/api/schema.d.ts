@@ -918,6 +918,11 @@ export interface components {
              * @enum {string}
              */
             database: "ok" | "unreachable";
+            /**
+             * Worker
+             * @enum {string}
+             */
+            worker: "ok" | "stopped" | "separate";
         };
         /** LoginRequest */
         LoginRequest: {

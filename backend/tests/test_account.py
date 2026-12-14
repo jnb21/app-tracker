@@ -1,7 +1,7 @@
 """Step 9: password reset, profile, changing the password or email, signed-in devices and
 account deletion (data-model.md, sections 1 and 2)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -264,7 +264,9 @@ def add_interview(client: TestClient, days: int = 5) -> None:
         json={"company": "Shopify", "role": "Intern"},
         headers=ORIGIN,
     ).json()
-    start = datetime.now(UTC) + timedelta(days=days)
+    # 18:00 UTC is mid-day in Toronto and Vancouver, so both have a "morning of" reminder
+    day = (datetime.now(UTC) + timedelta(days=days)).date()
+    start = datetime.combine(day, time(18, 0), UTC)
     client.post(
         f"/api/applications/{app['id']}/events",
         json={"kind": "interview", "starts_at": start.isoformat()},

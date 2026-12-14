@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, Response
+from fastapi import Depends, FastAPI, Request, Response
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel
 
@@ -14,6 +14,7 @@ from app.auth.dependencies import check_origin
 from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
+from app.email.worker import BackgroundWorker, sender_from
 from app.errors import register_error_handlers
 from app.events.routes import router as events_router
 from app.migrate import migrate
@@ -25,13 +26,21 @@ from app.searches.routes import router as searches_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Runs once at startup (migrate, then open the pool) and once at shutdown (close it)."""
-    database_url = str(get_settings().database_url)
+    """Runs once at startup (migrate, open the pool, maybe start the worker) and once at shutdown
+    (stop them)."""
+    settings = get_settings()
+    database_url = str(settings.database_url)
     migrate(database_url)  # refuses to start if a migration fails or was edited
     app.state.pool = open_pool(database_url)
+    app.state.worker = None
+    if settings.worker_in_api:
+        app.state.worker = BackgroundWorker(database_url, sender_from(settings))
+        app.state.worker.start()
     try:
         yield
     finally:
+        if app.state.worker:
+            app.state.worker.stop()
         app.state.pool.close()
 
 
@@ -50,14 +59,27 @@ app.include_router(events_router)
 class HealthResponse(BaseModel):
     status: Literal["ok", "unavailable"]
     database: Literal["ok", "unreachable"]
+    # "separate": the worker runs in its own process (Docker, AWS), so this API can't see it.
+    worker: Literal["ok", "stopped", "separate"]
 
 
 @app.get("/api/health")
-def health(pool: Annotated[Pool, Depends(get_pool)], response: Response) -> HealthResponse:
+def health(
+    pool: Annotated[Pool, Depends(get_pool)], request: Request, response: Response
+) -> HealthResponse:
+    in_api: BackgroundWorker | None = request.app.state.worker
+    worker: Literal["ok", "stopped", "separate"] = (
+        "separate" if in_api is None else "ok" if in_api.alive else "stopped"
+    )
     try:
         with pool.connection(timeout=2) as conn:
             conn.execute("SELECT 1")
+        database: Literal["ok", "unreachable"] = "ok"
     except psycopg.Error, PoolTimeout:
+        database = "unreachable"
+    healthy = database == "ok" and worker != "stopped"
+    if not healthy:
         response.status_code = 503
-        return HealthResponse(status="unavailable", database="unreachable")
-    return HealthResponse(status="ok", database="ok")
+    return HealthResponse(
+        status="ok" if healthy else "unavailable", database=database, worker=worker
+    )

@@ -83,12 +83,13 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | | Task |
 | --- | --- |
 | ✅ | Backend and frontend Dockerfiles; `compose.yaml` runs the whole app locally: Caddy (the frontend and `/api`), API, worker, Postgres |
-| 🔄 | Production compose file for EC2 (`deploy/aws/`): HTTPS, secrets, restart policies, CSP, and the runbook |
-| 🔄 | SES sender (`APPTRACKER_EMAIL_SENDER=ses`), credentials from the server's IAM role |
-| | SES: verify the domain (SPF, DKIM, DMARC), leave the sandbox |
-| | Nightly backups to S3, and a tested restore |
-| | Preview on a separate address, then move apptracker.fyi to the new app (decision 8) |
+| ✅ | Production compose file for EC2 (`deploy/aws/`): HTTPS, secrets, restart policies, CSP, and the runbook |
+| ✅ | SES sender (`APPTRACKER_EMAIL_SENDER=ses`), credentials from the server's IAM role |
+| 🔄 | Render for now (decision 12): `render.yaml`, the worker inside the API, the Resend sender, the runbook |
+| | Render: create the database, Resend's domain (SPF, DKIM), the Blueprint, apptracker.fyi |
+| | Upgrade the Render database to the paid plan before its free month ends (around January 8, 2027) |
 | | Branch protection on `main` requiring CI |
+| | Later, with users: AWS (`deploy/aws/`): SES out of the sandbox, backups, move apptracker.fyi |
 
 ## Later (purpose §4)
 

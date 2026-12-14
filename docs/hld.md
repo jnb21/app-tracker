@@ -98,6 +98,8 @@ Only Caddy is reachable from the internet (ports 80 and 443). The API, the worke
 
 ## 6. Deployment
 
+**For now (decision 12):** Render's free plan. The frontend is a static site, the API runs the worker inside it, the database is Render Postgres, and email goes through Resend. `render.yaml` describes it, and `deploy/render/README.md` is the runbook. The plan below is the target once the app has users.
+
 - **One EC2 server** in ca-central-1, running Docker Compose (as the old app does). The production compose file lives in `deploy/aws/`.
 - **Deploying:** build the images, run `docker compose up -d`. The API applies new migrations at startup, under the advisory lock.
 - **The old app:** no data transfer for now. apptracker.fyi moves to the new app once it's ready (decision 8).
