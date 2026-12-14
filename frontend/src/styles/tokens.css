@@ -1,0 +1,122 @@
+/* Design tokens (DESIGN-BRIEF.md). Every colour, size and radius in the app comes from here.
+   Light by default; [data-theme='dark'] on <html> switches to dark (lib/theme.ts sets it). */
+:root {
+  --bg: #ffffff;
+  --surface-muted: #f7f6f3;
+  --hover: rgb(55 53 47 / 0.06);
+  --active: rgb(55 53 47 / 0.1);
+  --border: #e9e9e7;
+  --border-strong: #dcdbd8;
+  --text: #37352f;
+  --text-muted: #6f6e69; /* 5.1:1 on white, 4.7:1 on --surface-muted */
+  --accent: #2383e2;
+  --accent-strong: #1a6dc2; /* filled buttons and accent text: 4.5:1 on white */
+  --on-accent: #ffffff;
+  --accent-soft: #e7f3f8;
+  --danger: #b23a35; /* 5.1:1 on --danger-soft, 5.9:1 on white */
+  --danger-soft: #fdebea;
+  --overlay: rgb(15 15 15 / 0.4);
+  --shadow:
+    0 0 0 1px rgb(15 15 15 / 0.05), 0 3px 6px rgb(15 15 15 / 0.1), 0 9px 24px rgb(15 15 15 / 0.2);
+
+  /* Stages: text on tint, plus a dot. The same everywhere a stage appears. */
+  --saved-fg: #7a5b12;
+  --saved-bg: #fbf3db;
+  --saved-dot: #d9a62e;
+  --applied-fg: #2b5d7a;
+  --applied-bg: #e3eef5;
+  --applied-dot: #5b9bc4;
+  --online_assessment-fg: #5e3a7a;
+  --online_assessment-bg: #f0e9f4;
+  --online_assessment-dot: #a985c4;
+  --interviewing-fg: #7a4719;
+  --interviewing-bg: #fce9da;
+  --interviewing-dot: #e8913c;
+  --offer-fg: #2c5e43;
+  --offer-bg: #e6f2e6;
+  --offer-dot: #6aa383;
+  --accepted-fg: #1f4f36;
+  --accepted-bg: #d4ecdc;
+  --accepted-dot: #3f8f63;
+  --rejected-fg: #8a3229;
+  --rejected-bg: #ffecea;
+  --rejected-dot: #e07470;
+  --withdrawn-fg: #5f5d58;
+  --withdrawn-bg: #eceae8;
+  --withdrawn-dot: #b4b3b0;
+
+  --font-sans:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 30px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --sidebar-width: 240px;
+  --panel-width: 420px;
+  --row-height: 44px;
+  --control-height: 34px;
+
+  --fast: 120ms;
+  --normal: 180ms;
+  --z-panel: 20;
+  --z-menu: 30;
+  --z-toast: 50;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #191919;
+  --surface-muted: #202020;
+  --hover: rgb(255 255 255 / 0.055);
+  --active: rgb(255 255 255 / 0.09);
+  --border: #2f2f2f;
+  --border-strong: #3a3a3a;
+  --text: #d4d4d4;
+  --text-muted: #9b9b9b;
+  --accent: #529cca;
+  --accent-strong: #529cca;
+  --on-accent: #0b1a26;
+  --accent-soft: #1f2e38;
+  --danger: #e56b65;
+  --danger-soft: #3b2423;
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow:
+    0 0 0 1px rgb(255 255 255 / 0.06), 0 3px 6px rgb(0 0 0 / 0.4), 0 9px 24px rgb(0 0 0 / 0.5);
+
+  --saved-fg: #f1dfb0;
+  --saved-bg: #4a3b16;
+  --applied-fg: #cfe1f2;
+  --applied-bg: #22384f;
+  --online_assessment-fg: #e5d6f3;
+  --online_assessment-bg: #3a2a4c;
+  --interviewing-fg: #f5dcc6;
+  --interviewing-bg: #5c3a1c;
+  --offer-fg: #d4ecda;
+  --offer-bg: #254535;
+  --accepted-fg: #cdebd6;
+  --accepted-bg: #1e3f2d;
+  --rejected-fg: #f6d6d2;
+  --rejected-bg: #522c28;
+  --withdrawn-fg: #e0e0e0;
+  --withdrawn-bg: #3a3a3a;
+
+  color-scheme: dark;
+}

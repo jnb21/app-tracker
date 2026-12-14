@@ -1,0 +1,29 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.toolbar-search {
+  position: relative;
+  flex: 1 1 260px;
+  color: var(--text-muted);
+}
+
+.toolbar-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.toolbar-search .input {
+  padding-left: 32px;
+  color: var(--text);
+}
+
+.toolbar-sort {
+  width: auto;
+}

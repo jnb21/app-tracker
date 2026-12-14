@@ -1,0 +1,77 @@
+.settings {
+  display: grid;
+  gap: var(--space-8);
+  max-width: 720px;
+  padding: var(--space-6) var(--space-8) var(--space-10);
+}
+
+.settings-section {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+
+.settings-note {
+  font-size: var(--text-sm);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.segmented button {
+  min-height: 30px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.segmented button[aria-checked='true'] {
+  background: var(--active);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.devices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.device-current {
+  margin-left: var(--space-2);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+@media (max-width: 1023px) {
+  .settings {
+    padding: 56px var(--space-4) var(--space-10);
+  }
+}

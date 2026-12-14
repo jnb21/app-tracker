@@ -61,28 +61,29 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 | | Task |
 | --- | --- |
-| 🔄 | Password reset |
-| 🔄 | Profile: name, phone, time zone, reminder emails |
-| 🔄 | Change email and change password |
-| 🔄 | Signed-in devices, sign out one or all |
-| 🔄 | Account deletion with the 7-day grace period, and restore; housekeeping deletes the account after 7 days |
+| ✅ | Password reset |
+| ✅ | Profile: name, phone, time zone, reminder emails |
+| ✅ | Change email and change password |
+| ✅ | Signed-in devices, sign out one or all |
+| ✅ | Account deletion with the 7-day grace period, and restore; housekeeping deletes the account after 7 days |
 
 ## Step 10: the frontend
 
 | | Task |
 | --- | --- |
-| | Vite + React + TypeScript skeleton, ESLint + Prettier, API types generated from OpenAPI, CI job |
-| | Sign-up, confirm, sign-in, sign-out pages |
-| | Main screen: searches, the applications list, the pipeline cards |
-| | Add an application with autofill; detail view with history, notes and events |
-| | Upcoming panel and reminder statuses |
-| | Profile and settings |
+| 🔄 | Vite + React + TypeScript skeleton, ESLint + Prettier, API types generated from OpenAPI, CI job |
+| 🔄 | Sign-up, confirm, sign-in, sign-out pages |
+| 🔄 | Main screen: searches, the applications list, the pipeline cards |
+| 🔄 | Add an application with autofill; detail view with history, notes and events |
+| 🔄 | Upcoming panel and reminder statuses |
+| 🔄 | Profile and settings |
 
 ## Step 11: production
 
 | | Task |
 | --- | --- |
-| | Backend Dockerfile; production compose file: Caddy (serving the frontend and `/api`), API, worker, Postgres |
+| 🔄 | Backend and frontend Dockerfiles; `compose.yaml` runs the whole app locally: Caddy (the frontend and `/api`), API, worker, Postgres |
+| | Production compose file for EC2 (`deploy/aws/`): HTTPS, secrets, restart policies |
 | | SES sender (`APPTRACKER_EMAIL_SENDER=ses`), with its AWS credentials |
 | | SES: verify the domain (SPF, DKIM, DMARC), leave the sandbox |
 | | Nightly backups to S3, and a tested restore |

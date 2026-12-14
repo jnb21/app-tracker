@@ -15,7 +15,7 @@ You need [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```bash
 cp .env.example .env          # local settings (git-ignored)
-docker compose up -d          # Postgres on 127.0.0.1:5440
+docker compose up -d db       # Postgres on 127.0.0.1:5440
 cd backend
 uv sync                       # creates backend/.venv from uv.lock
 uv run uvicorn app.main:app --reload
@@ -29,6 +29,40 @@ uv run python -m app.email.worker
 
 Then open http://localhost:8000/api/health or the API docs at http://localhost:8000/docs.
 
+In a third terminal, start the frontend (you also need [Node.js](https://nodejs.org/) 26):
+
+```bash
+cd frontend
+npm ci                        # installs exactly what package-lock.json lists
+npm run dev                   # http://localhost:5173, with /api sent to the API on :8000
+```
+
+Open **http://localhost:5173**, not `127.0.0.1:5173`: the API accepts changes only from the address in `APPTRACKER_PUBLIC_ORIGIN` (`http://localhost:5173` by default), its protection against CSRF. To confirm a new account, open the link the worker printed.
+
+After changing the API, regenerate the frontend's types with `npm run api:types` (from `frontend/`).
+
+## Run the whole app in Docker
+
+The production-style way: four containers, built from this repo.
+
+```bash
+cp .env.example .env          # once
+docker compose up -d --build  # then open http://localhost:8090
+docker compose logs -f worker # emails are printed here: open the confirmation link from it
+docker compose down           # stop (the database is kept)
+```
+
+| Container | Image | What it runs |
+| --- | --- | --- |
+| `db` | `pgvector/pgvector` | Postgres, on `127.0.0.1:5440` |
+| `api` | `backend/Dockerfile` | The API. It runs the migrations when it starts |
+| `worker` | the same backend image | Reminders, sending the outbox, hourly housekeeping |
+| `web` | `frontend/Dockerfile` | Caddy: serves the built frontend on `127.0.0.1:8090` and sends `/api` to the API |
+
+To develop with `uv` and Vite instead (the sections above), start only the database: `docker compose up -d db`. The Docker stack and the development servers share the same database.
+
+Sign-in uses a `Secure` cookie. Chrome and Firefox accept it on `http://localhost`; Safari may not, so test locally in Chrome or Firefox (production is HTTPS).
+
 ## Checks
 
 From `backend/`:
@@ -40,13 +74,22 @@ uv run ruff format --check .  # formatting
 uv run mypy app tests         # types
 ```
 
-GitHub Actions runs these same checks, against a fresh Postgres, on every pull request and every push to `main` (`.github/workflows/ci.yml`).
+From `frontend/`:
+
+```bash
+npm run typecheck             # types
+npm run lint                  # lint
+npm run format:check          # formatting
+npm run build                 # production build
+```
+
+GitHub Actions runs these same checks (the backend against a fresh Postgres) on every pull request and every push to `main` (`.github/workflows/ci.yml`).
 
 ## Database
 
 | | |
 | --- | --- |
-| Start / stop | `docker compose up -d` / `docker compose down` (data is kept) |
+| Start / stop | `docker compose up -d db` / `docker compose down` (data is kept) |
 | Open a SQL shell | `docker compose exec db psql -U apptracker -d apptracker` |
 | Databases | `apptracker` for development, `apptracker_test` for tests (tests empty it) |
 | Wipe all local data | `docker compose down -v`, which deletes the volume. Data is gone for good. |
