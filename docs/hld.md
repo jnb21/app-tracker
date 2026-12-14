@@ -62,8 +62,8 @@ flowchart TB
 | --- | --- | --- | --- |
 | **Browser app** | React + TypeScript, built to static files | Caddy only, same origin | To build |
 | **Caddy** | HTTPS certificates, serves the built frontend, sends `/api/*` to the API, security headers | API | To adapt from the old app |
-| **API** | Every user request: accounts, searches, applications, notes, events | Postgres | **Accounts built** (step 5) |
-| **Worker** | Turns due reminders into emails, sends the outbox through SES, hourly housekeeping | Postgres, SES | To build |
+| **API** | Every user request: accounts, searches, applications, notes, events | Postgres | **Built:** accounts, tracker, notes, events, autofill (steps 5–8) |
+| **Worker** | Turns due reminders into emails, sends the outbox through SES, hourly housekeeping | Postgres, SES | **Built:** reminders, sending (console sender), housekeeping. SES in step 11 |
 | **Postgres** | All data. Migrations run at API startup | — | **Built**: 12 migrations |
 | **Agent** | AI features: key points, the Ask assistant | API only, never the database | Later |
 | **S3** | Nightly `pg_dump` backups | — | To adapt from the old app |
