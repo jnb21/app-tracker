@@ -5,13 +5,16 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, BeforeValidator, StringConstraints, model_validator
 
-from app.applications.models import Application
+from app.applications.models import Application, ApplicationSummary
 
 Stage = Literal[
     "saved", "applied", "online_assessment", "interviewing",
     "offer", "accepted", "rejected", "withdrawn",
 ]  # fmt: skip
 WorkMode = Literal["remote", "hybrid", "onsite"]
+# applied: newest applied date first, saved ones last. company: A to Z. activity: latest stage
+# change first.
+Sort = Literal["applied", "company", "activity"]
 
 
 def blank_is_none(value: object) -> object:
@@ -87,3 +90,31 @@ class ApplicationResponse(BaseModel):
     @classmethod
     def of(cls, application: Application) -> Self:
         return cls(**vars(application))
+
+
+class ApplicationSummaryResponse(BaseModel):
+    """A row of the list: everything but the job description."""
+
+    id: int
+    search_id: int
+    company: str
+    role: str
+    location: str | None
+    work_mode: str | None
+    posting_url: str | None
+    stage: str
+    stage_changed_at: datetime
+    applied_on: date | None
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, row: ApplicationSummary) -> Self:
+        fields = vars(row).copy()
+        del fields["cursor_value"]
+        return cls(**fields)
+
+
+class ApplicationPage(BaseModel):
+    applications: list[ApplicationSummaryResponse]
+    next_cursor: str | None  # pass it back as ?cursor= for the next page; null on the last one

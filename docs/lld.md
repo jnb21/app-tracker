@@ -122,7 +122,7 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | PATCH, DELETE | `/searches/{id}` | Rename or archive / delete (only when empty) | ✅ |
 | GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" | |
 | POST | `/searches/{id}/applications` | Create (with the duplicate warning) and the first history row | ✅ |
-| GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`) | |
+| GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`, `limit`) | ✅ |
 | GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | ✅ |
 | POST | `/applications/{id}/restore` | Undo a delete | ✅ |
 | POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | |
@@ -308,6 +308,7 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 403 | `bad_origin` | A request that changes data, from another site |
 | 403 | `email_not_confirmed` | Right password, email not confirmed yet |
 | 400 | `invalid_link` | A link token that is unknown, used or expired |
+| 400 | `invalid_cursor` | A page cursor that is malformed or made for another sort |
 | 404 | `not_found` | Unknown URL, or something that isn't yours |
 | 409 | `already_onboarded` | The welcome survey was already answered |
 | 409 | `search_exists` | A search for this term already exists |
