@@ -26,6 +26,17 @@ def list_searches(conn: Conn, user_id: int, include_archived: bool) -> list[Sear
         ).fetchall()
 
 
+def find_search(conn: Conn, user_id: int, search_id: int) -> Search | None:
+    with conn.cursor(row_factory=class_row(Search)) as cur:
+        return cur.execute(
+            """
+            SELECT id, kind, name, term_season, term_year, archived_at, created_at
+            FROM searches WHERE id = %s AND user_id = %s
+            """,
+            (search_id, user_id),
+        ).fetchone()
+
+
 def create_internship_search(
     conn: Conn, user_id: int, name: str, term_season: str, term_year: int
 ) -> Search:

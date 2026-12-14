@@ -121,9 +121,10 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | GET, POST | `/searches` | List (newest term first, archived hidden) / create | ✅ |
 | PATCH, DELETE | `/searches/{id}` | Rename or archive / delete (only when empty) | ✅ |
 | GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" | |
-| GET, POST | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`) / create (with the duplicate warning) | |
-| GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | |
-| POST | `/applications/{id}/restore` | Undo a delete | |
+| POST | `/searches/{id}/applications` | Create (with the duplicate warning) and the first history row | ✅ |
+| GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`) | |
+| GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | ✅ |
+| POST | `/applications/{id}/restore` | Undo a delete | ✅ |
 | POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | |
 | POST | `/applications/{id}/stage/undo` | Undo the last move, right after it | |
 | POST | `/applications/bulk` | Change the stage of, or delete, several at once | |
@@ -311,7 +312,7 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 409 | `already_onboarded` | The welcome survey was already answered |
 | 409 | `search_exists` | A search for this term already exists |
 | 409 | `search_not_empty` | Deleting a search that has applications (archive it instead) |
-| 409 | `possible_duplicate` | Same company and role in this search (planned) |
+| 409 | `possible_duplicate` | Same company and role in this search (send `confirm_duplicate` to save anyway) |
 | 422 | `invalid_input` | Fields missing or of the wrong type (with `fields`) |
 | 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
 | 429 | `rate_limited` | Too many attempts (with `Retry-After`) |

@@ -105,8 +105,8 @@ def find_session_user(conn: Conn, hash: bytes) -> CurrentUser | None:
     with conn.cursor(row_factory=class_row(CurrentUser)) as cur:
         return cur.execute(
             """
-            SELECT u.id, u.email, u.display_name, u.mode, u.email_verified_at, u.onboarded_at,
-                   s.id AS session_id
+            SELECT u.id, u.email, u.display_name, u.mode, u.time_zone, u.email_verified_at,
+                   u.onboarded_at, s.id AS session_id
             FROM sessions s JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = %s AND s.expires_at > now()
             """,

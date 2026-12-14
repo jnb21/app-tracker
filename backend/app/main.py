@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI, Response
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel
 
+from app.applications.routes import router as applications_router
 from app.auth.dependencies import check_origin
 from app.auth.routes import router as auth_router
 from app.config import get_settings
@@ -37,6 +38,7 @@ register_error_handlers(app)
 app.include_router(auth_router)
 app.include_router(searches_router)
 app.include_router(profile_router)
+app.include_router(applications_router)
 
 
 class HealthResponse(BaseModel):
