@@ -1,0 +1,57 @@
+.attention {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.attention-block {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.attention-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.attention ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attention li button {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 30px;
+  padding: 2px var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.attention li button:hover {
+  background: var(--hover);
+}
+
+.attention-when {
+  flex: none;
+  min-width: 150px;
+  color: var(--text-muted);
+}
+
+.attention-more {
+  padding: var(--space-1);
+  font-size: var(--text-xs);
+}

@@ -29,6 +29,18 @@ uv run python -m app.email.worker
 
 Then open http://localhost:8000/api/health or the API docs at http://localhost:8000/docs.
 
+In a third terminal, start the frontend (you also need [Node.js](https://nodejs.org/) 26):
+
+```bash
+cd frontend
+npm ci                        # installs exactly what package-lock.json lists
+npm run dev                   # http://localhost:5173, with /api sent to the API on :8000
+```
+
+Open **http://localhost:5173**, not `127.0.0.1:5173`: the API accepts changes only from the address in `APPTRACKER_PUBLIC_ORIGIN` (`http://localhost:5173` by default), its protection against CSRF. To confirm a new account, open the link the worker printed.
+
+After changing the API, regenerate the frontend's types with `npm run api:types` (from `frontend/`).
+
 ## Checks
 
 From `backend/`:
@@ -40,7 +52,16 @@ uv run ruff format --check .  # formatting
 uv run mypy app tests         # types
 ```
 
-GitHub Actions runs these same checks, against a fresh Postgres, on every pull request and every push to `main` (`.github/workflows/ci.yml`).
+From `frontend/`:
+
+```bash
+npm run typecheck             # types
+npm run lint                  # lint
+npm run format:check          # formatting
+npm run build                 # production build
+```
+
+GitHub Actions runs these same checks (the backend against a fresh Postgres) on every pull request and every push to `main` (`.github/workflows/ci.yml`).
 
 ## Database
 

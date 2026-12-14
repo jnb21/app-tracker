@@ -61,22 +61,22 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 | | Task |
 | --- | --- |
-| 🔄 | Password reset |
-| 🔄 | Profile: name, phone, time zone, reminder emails |
-| 🔄 | Change email and change password |
-| 🔄 | Signed-in devices, sign out one or all |
-| 🔄 | Account deletion with the 7-day grace period, and restore; housekeeping deletes the account after 7 days |
+| ✅ | Password reset |
+| ✅ | Profile: name, phone, time zone, reminder emails |
+| ✅ | Change email and change password |
+| ✅ | Signed-in devices, sign out one or all |
+| ✅ | Account deletion with the 7-day grace period, and restore; housekeeping deletes the account after 7 days |
 
 ## Step 10: the frontend
 
 | | Task |
 | --- | --- |
-| | Vite + React + TypeScript skeleton, ESLint + Prettier, API types generated from OpenAPI, CI job |
-| | Sign-up, confirm, sign-in, sign-out pages |
-| | Main screen: searches, the applications list, the pipeline cards |
-| | Add an application with autofill; detail view with history, notes and events |
-| | Upcoming panel and reminder statuses |
-| | Profile and settings |
+| 🔄 | Vite + React + TypeScript skeleton, ESLint + Prettier, API types generated from OpenAPI, CI job |
+| 🔄 | Sign-up, confirm, sign-in, sign-out pages |
+| 🔄 | Main screen: searches, the applications list, the pipeline cards |
+| 🔄 | Add an application with autofill; detail view with history, notes and events |
+| 🔄 | Upcoming panel and reminder statuses |
+| 🔄 | Profile and settings |
 
 ## Step 11: production
 

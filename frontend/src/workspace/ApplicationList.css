@@ -1,0 +1,167 @@
+.app-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.app-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.app-table th {
+  height: 32px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.app-table td {
+  height: var(--row-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-table tbody tr {
+  cursor: pointer;
+  transition: background-color var(--fast);
+}
+
+.app-table tbody tr:hover {
+  background: var(--hover);
+}
+
+.app-table tbody tr.open {
+  background: var(--accent-soft);
+}
+
+.col-check {
+  width: 36px;
+}
+
+.col-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.col-date {
+  width: 90px;
+  white-space: nowrap;
+}
+
+.col-location {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-names {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.row-company {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.row-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.load-more {
+  justify-self: center;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  font-size: var(--text-sm);
+}
+
+.bulk-bar span {
+  margin-right: auto;
+  font-weight: 500;
+}
+
+.bulk-bar .input {
+  width: auto;
+}
+
+/* Phones: each row becomes a two-line card. */
+@media (max-width: 639px) {
+  .app-table thead,
+  .col-location,
+  .col-date {
+    display: none;
+  }
+
+  .app-table,
+  .app-table tbody {
+    display: block;
+  }
+
+  .app-table tbody tr {
+    display: grid;
+    /* minmax(0, …): the middle column may shrink below its text, which then ends in "…" */
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app-table td {
+    height: auto;
+    border: 0;
+  }
+
+  .app-table td {
+    min-width: 0;
+  }
+
+  .row-names {
+    flex-direction: column;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .row-company {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .col-check input {
+    width: 20px;
+    height: 20px;
+  }
+}
