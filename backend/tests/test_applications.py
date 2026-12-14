@@ -272,3 +272,19 @@ def test_someone_elses_search_or_application_is_404(client: TestClient, sign_in:
 
 def test_applications_need_a_session(client: TestClient) -> None:
     assert client.get("/api/applications/1").status_code == 401
+
+
+def test_an_applied_date_cant_be_in_the_future(client: TestClient, sign_in: SignIn) -> None:
+    sign_in()
+    search_id = new_search(client)
+    tomorrow = str(toronto_today().fromordinal(toronto_today().toordinal() + 1))
+    created = add(client, search_id).json()
+
+    on_create = add(client, search_id, company="Other", applied_on=tomorrow)
+    on_edit = client.patch(
+        f"/api/applications/{created['id']}", json={"applied_on": tomorrow}, headers=ORIGIN
+    )
+
+    for response in (on_create, on_edit):
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "date_in_future"

@@ -6,7 +6,7 @@ from datetime import date
 from psycopg import Connection, sql
 from psycopg.rows import TupleRow, class_row
 
-from app.applications.models import Application, ApplicationSummary
+from app.applications.models import Application, ApplicationSummary, StageChange
 from app.db import one
 
 Conn = Connection[TupleRow]
@@ -192,4 +192,116 @@ def delete_old_deleted(conn: Conn) -> int:
     """Deleted more than 30 days ago. Notes, events, history and reminders cascade."""
     return conn.execute(
         "DELETE FROM applications WHERE deleted_at < now() - interval '30 days'"
+    ).rowcount
+
+
+# stages (data-model.md, section 7)
+
+
+def lock_stages(conn: Conn, user_id: int, application_ids: list[int]) -> dict[int, str]:
+    """The current stage of each of the user's live applications among `application_ids`, locked
+    until the transaction ends, so two moves of one application can't interleave."""
+    rows = conn.execute(
+        """
+        SELECT id, stage FROM applications
+        WHERE id = ANY(%s) AND user_id = %s AND deleted_at IS NULL
+        ORDER BY id
+        FOR UPDATE
+        """,
+        (application_ids, user_id),
+    ).fetchall()
+    return {int(row[0]): str(row[1]) for row in rows}
+
+
+def set_stage(
+    conn: Conn, application_id: int, stage: str, applied_on_if_unset: date | None
+) -> None:
+    """Move to `stage`. applied_on is filled once when an application leaves "saved", and
+    cleared if it goes back to "saved"."""
+    conn.execute(
+        """
+        UPDATE applications SET
+            stage = %(stage)s::stage,
+            stage_changed_at = now(),
+            applied_on = CASE WHEN %(stage)s::text = 'saved' THEN NULL
+                              ELSE coalesce(applied_on, %(applied_on)s) END,
+            updated_at = now()
+        WHERE id = %(id)s
+        """,
+        {"stage": stage, "applied_on": applied_on_if_unset, "id": application_id},
+    )
+
+
+def history(conn: Conn, user_id: int, application_id: int) -> list[StageChange]:
+    """Oldest first. Empty if the application isn't the user's (or is in the trash)."""
+    with conn.cursor(row_factory=class_row(StageChange)) as cur:
+        return cur.execute(
+            """
+            SELECT c.id, c.application_id, c.from_stage, c.to_stage, c.happened_on, c.recorded_at
+            FROM stage_changes c JOIN applications a ON a.id = c.application_id
+            WHERE a.id = %s AND a.user_id = %s AND a.deleted_at IS NULL
+            ORDER BY c.happened_on, c.recorded_at, c.id
+            """,
+            (application_id, user_id),
+        ).fetchall()
+
+
+def latest_change(conn: Conn, application_id: int) -> StageChange | None:
+    with conn.cursor(row_factory=class_row(StageChange)) as cur:
+        return cur.execute(
+            """
+            SELECT id, application_id, from_stage, to_stage, happened_on, recorded_at
+            FROM stage_changes WHERE application_id = %s
+            ORDER BY recorded_at DESC, id DESC LIMIT 1
+            """,
+            (application_id,),
+        ).fetchone()
+
+
+def undo_change(conn: Conn, change: StageChange) -> None:
+    """Delete the move and put the application back where it was. stage_changed_at goes back to
+    when the previous move was recorded."""
+    if change.from_stage is None:
+        raise ValueError("the first history row can't be undone")
+    conn.execute("DELETE FROM stage_changes WHERE id = %s", (change.id,))
+    conn.execute(
+        """
+        UPDATE applications SET
+            stage = %(stage)s::stage,
+            stage_changed_at = coalesce(
+                (SELECT max(recorded_at) FROM stage_changes WHERE application_id = %(id)s),
+                created_at),
+            applied_on = CASE WHEN %(stage)s::text = 'saved' THEN NULL ELSE applied_on END,
+            updated_at = now()
+        WHERE id = %(id)s
+        """,
+        {"stage": change.from_stage, "id": change.application_id},
+    )
+
+
+def set_happened_on(
+    conn: Conn, user_id: int, change_id: int, happened_on: date
+) -> StageChange | None:
+    """Correct a move's date. None if the move isn't on one of the user's live applications."""
+    with conn.cursor(row_factory=class_row(StageChange)) as cur:
+        return cur.execute(
+            """
+            UPDATE stage_changes c SET happened_on = %s
+            FROM applications a
+            WHERE c.id = %s AND a.id = c.application_id
+              AND a.user_id = %s AND a.deleted_at IS NULL
+            RETURNING c.id, c.application_id, c.from_stage, c.to_stage, c.happened_on,
+                      c.recorded_at
+            """,
+            (happened_on, change_id, user_id),
+        ).fetchone()
+
+
+def soft_delete_many(conn: Conn, user_id: int, application_ids: list[int]) -> int:
+    return conn.execute(
+        """
+        UPDATE applications SET deleted_at = now(), updated_at = now()
+        WHERE id = ANY(%s) AND user_id = %s AND deleted_at IS NULL
+        """,
+        (application_ids, user_id),
     ).rowcount

@@ -7,14 +7,14 @@ import base64
 import binascii
 import json
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from psycopg import Connection
 from psycopg.rows import TupleRow
 
 from app.applications import repository
-from app.applications.models import Application, ApplicationSummary
+from app.applications.models import Application, ApplicationSummary, StageChange
 from app.applications.schemas import CreateApplicationRequest, UpdateApplicationRequest
 from app.auth.models import CurrentUser
 from app.errors import ApiError
@@ -46,6 +46,8 @@ def create_application(
         )
 
     applied_on = None if body.stage == "saved" else body.applied_on or today(user)
+    if applied_on is not None:
+        check_not_future(user, applied_on)
     fields = body.model_dump(exclude={"confirm_duplicate", "applied_on"})
     application = repository.insert_application(
         conn, user.id, search_id, {**fields, "applied_on": applied_on}
@@ -145,6 +147,8 @@ def update_application(
     conn: Conn, user: CurrentUser, application_id: int, body: UpdateApplicationRequest
 ) -> Application:
     changes = body.model_dump(include=body.model_fields_set)
+    if changes.get("applied_on") is not None:
+        check_not_future(user, changes["applied_on"])
     if not changes:
         return get_application(conn, user, application_id)
     application = repository.update_application(conn, user.id, application_id, changes)
@@ -164,6 +168,101 @@ def restore_application(conn: Conn, user: CurrentUser, application_id: int) -> A
     if application is None:
         raise NOT_FOUND
     return application
+
+
+# stages (data-model.md, section 7). Any move is allowed: real searches skip steps.
+
+# How long after a move the "Undo" toast can take it back. Later fixes are new moves.
+UNDO_WINDOW = timedelta(minutes=10)
+
+
+def move_stage(
+    conn: Conn, user: CurrentUser, application_id: int, stage: str, happened_on: date | None
+) -> Application:
+    current = repository.lock_stages(conn, user.id, [application_id]).get(application_id)
+    if current is None:
+        raise NOT_FOUND
+    if current == stage:
+        raise ApiError(409, "same_stage", f"This application is already at {stage}.")
+    record_move(conn, user, application_id, current, stage, happened_on)
+    return get_application(conn, user, application_id)
+
+
+def record_move(
+    conn: Conn,
+    user: CurrentUser,
+    application_id: int,
+    from_stage: str,
+    to_stage: str,
+    happened_on: date | None,
+) -> None:
+    """Update the stage and add the history row: both in the caller's transaction."""
+    day = check_not_future(user, happened_on or today(user))
+    repository.set_stage(conn, application_id, to_stage, day)
+    repository.insert_stage_change(conn, application_id, from_stage, to_stage, day)
+
+
+def check_not_future(user: CurrentUser, day: date) -> date:
+    if day > today(user):
+        raise ApiError(422, "date_in_future", "This date is after today.")
+    return day
+
+
+def get_history(conn: Conn, user: CurrentUser, application_id: int) -> list[StageChange]:
+    get_application(conn, user, application_id)  # 404 if it isn't the user's
+    return repository.history(conn, user.id, application_id)
+
+
+def undo_last_move(conn: Conn, user: CurrentUser, application_id: int) -> Application:
+    """Only right after a move (UNDO_WINDOW), and never the first history row."""
+    if application_id not in repository.lock_stages(conn, user.id, [application_id]):
+        raise NOT_FOUND
+    change = repository.latest_change(conn, application_id)
+    if (
+        change is None
+        or change.from_stage is None
+        or change.recorded_at < datetime.now(UTC) - UNDO_WINDOW
+    ):
+        raise ApiError(409, "nothing_to_undo", "There's no recent move to undo.")
+    repository.undo_change(conn, change)
+    return get_application(conn, user, application_id)
+
+
+def correct_date(conn: Conn, user: CurrentUser, change_id: int, happened_on: date) -> StageChange:
+    """Fix when a move really happened. recorded_at keeps when it was logged."""
+    change = repository.set_happened_on(
+        conn, user.id, change_id, check_not_future(user, happened_on)
+    )
+    if change is None:
+        raise ApiError(404, "not_found", "This history entry doesn't exist.")
+    return change
+
+
+# several at once
+
+
+def bulk_change(
+    conn: Conn,
+    user: CurrentUser,
+    application_ids: list[int],
+    action: str,
+    stage: str | None,
+    happened_on: date | None,
+) -> int:
+    """All or nothing: if any id isn't one of the user's live applications, nothing changes (404).
+    Returns how many changed: a move skips the ones already at that stage."""
+    ids = sorted(set(application_ids))
+    current = repository.lock_stages(conn, user.id, ids)
+    if len(current) != len(ids):
+        raise ApiError(404, "not_found", "Some of these applications don't exist.")
+    if action == "delete":
+        return repository.soft_delete_many(conn, user.id, ids)
+    if stage is None:
+        raise ValueError("a bulk move needs a stage")
+    moving = [i for i in ids if current[i] != stage]
+    for application_id in moving:
+        record_move(conn, user, application_id, current[application_id], stage, happened_on)
+    return len(moving)
 
 
 # housekeeping (run hourly by the worker)
