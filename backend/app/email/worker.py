@@ -2,7 +2,8 @@
 outbox, and cleans up hourly.
 
 Run with `uv run python -m app.email.worker`. Stops cleanly on Ctrl-C or SIGTERM (docker stop):
-the email being sent finishes first.
+the email being sent finishes first. On hosts without a separate worker, the API runs the same
+loop in a thread instead (BackgroundWorker, APPTRACKER_WORKER_IN_API).
 """
 
 import logging
@@ -17,9 +18,9 @@ from psycopg.rows import TupleRow
 
 from app.applications import service as applications_service
 from app.auth import service as auth_service
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.email import service as email_service
-from app.email.senders import ConsoleSender, Sender, SesSender
+from app.email.senders import ConsoleSender, ResendSender, Sender, SesSender
 from app.email.service import send_due_email
 from app.events import service as events_service
 
@@ -76,12 +77,51 @@ def run(conninfo: str, sender: Sender, stop: threading.Event) -> None:
             stop.wait(POLL_SECONDS)
 
 
-def make_sender(name: str, from_address: str) -> Sender:
+def make_sender(name: str, from_address: str, resend_api_key: str | None = None) -> Sender:
     if name == "console":
         return ConsoleSender()
+    if name == "resend" and resend_api_key:
+        return ResendSender(from_address, resend_api_key)
     if name == "ses":
         return SesSender(from_address)
-    raise ValueError(f"unknown email sender {name!r}")
+    raise ValueError(f"unknown email sender {name!r}, or no key for it")
+
+
+def sender_from(settings: Settings) -> Sender:
+    key = settings.resend_api_key
+    return make_sender(
+        settings.email_sender, settings.email_from, key.get_secret_value() if key else None
+    )
+
+
+class BackgroundWorker:
+    """The worker loop in a thread of the API process. If the loop ever stops on an error, `alive`
+    turns false and /api/health answers 503, so the host restarts the API (and the worker)."""
+
+    def __init__(self, conninfo: str, sender: Sender) -> None:
+        self.stop_event = threading.Event()
+        self.thread = threading.Thread(
+            target=self._run, args=(conninfo, sender), name="worker", daemon=True
+        )
+
+    def _run(self, conninfo: str, sender: Sender) -> None:
+        logger.info("Worker started inside the API")
+        try:
+            run(conninfo, sender, self.stop_event)
+        except Exception:
+            logger.exception("The worker stopped on an error")
+
+    @property
+    def alive(self) -> bool:
+        return self.thread.is_alive()
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def stop(self, timeout: float = 30) -> None:
+        """Ask the loop to stop, and wait for the email being sent to finish."""
+        self.stop_event.set()
+        self.thread.join(timeout)
 
 
 def main() -> None:
@@ -94,7 +134,7 @@ def main() -> None:
         signal.signal(signum, lambda *_: stop.set())
 
     logger.info("Worker started (sender: %s)", settings.email_sender)
-    run(str(settings.database_url), make_sender(settings.email_sender, settings.email_from), stop)
+    run(str(settings.database_url), sender_from(settings), stop)
     logger.info("Worker stopped")
 
 

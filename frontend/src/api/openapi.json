@@ -2578,12 +2578,22 @@
               "unreachable"
             ],
             "title": "Database"
+          },
+          "worker": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "stopped",
+              "separate"
+            ],
+            "title": "Worker"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "database"
+          "database",
+          "worker"
         ],
         "title": "HealthResponse"
       },

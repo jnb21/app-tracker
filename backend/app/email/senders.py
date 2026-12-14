@@ -1,9 +1,13 @@
 """Helper: the ways an email can be delivered (decision 5).
 
-Development and tests use ConsoleSender, which only logs. Production uses SesSender (Amazon SES).
+Development and tests use ConsoleSender, which only logs. Production uses ResendSender (on Render)
+or SesSender (Amazon SES, on AWS).
 """
 
+import json
 import logging
+import urllib.error
+import urllib.request
 import uuid
 from typing import Any, Protocol
 
@@ -86,3 +90,54 @@ class SesSender:
         except BotoCoreError as e:  # no connection, no credentials, a timeout
             raise SendError(f"SES unreachable: {type(e).__name__}", permanent=False) from e
         return str(response["MessageId"])
+
+
+RESEND_URL = "https://api.resend.com/emails"
+
+# Resend answers that retrying can't fix: the email itself is invalid. Anything else (a bad key,
+# an unverified domain, rate limits, an outage) is retried, so fixing the setting recovers it.
+PERMANENT_RESEND_STATUSES = {400, 422}
+
+
+class ResendSender:
+    """Sends through Resend's HTTP API, with the standard library (no SDK to install).
+    The key comes from APPTRACKER_RESEND_API_KEY."""
+
+    def __init__(
+        self, from_address: str, api_key: str, url: str = RESEND_URL, timeout: float = 10
+    ) -> None:
+        # Only https (http on this machine, for tests): urllib would also open file: URLs.
+        if not url.startswith(("https://", "http://127.0.0.1:")):
+            raise ValueError("ResendSender needs an https URL")
+        self.from_address = from_address
+        self._api_key = api_key
+        self.url = url
+        self.timeout = timeout
+
+    def send(self, to_address: str, subject: str, body: str) -> str:
+        request = urllib.request.Request(  # noqa: S310  (the scheme is checked in __init__)
+            self.url,
+            method="POST",
+            data=json.dumps(
+                {"from": self.from_address, "to": [to_address], "subject": subject, "text": body}
+            ).encode(),
+            headers={
+                "Authorization": f"Bearer {self._api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "apptracker",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:  # noqa: S310
+                answer = response.read()
+        except urllib.error.HTTPError as e:
+            raise SendError(
+                f"Resend HTTP {e.code}", permanent=e.code in PERMANENT_RESEND_STATUSES
+            ) from e
+        except OSError as e:  # no connection, DNS, a timeout (URLError is an OSError)
+            raise SendError(f"Resend unreachable: {type(e).__name__}", permanent=False) from e
+        # The email was accepted: never fail now, or the worker would send it twice.
+        try:
+            return str(json.loads(answer)["id"])
+        except ValueError, KeyError, TypeError:
+            return "resend-unknown"

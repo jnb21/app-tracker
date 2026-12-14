@@ -159,3 +159,19 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 **Why:** a fixed shape makes every feature readable the same way, which serves the main goal of understanding every file. It also keeps HTTP, rules and SQL apart, so services can be reused by the worker and tested without HTTP.
 
 **Given up:** some freedom in how each feature is organized. `auth/` was restructured into this layout with its behavior unchanged (the same 116 tests pass).
+
+## 12. Hosting for now: Render's free plan (AWS later)
+
+**Chosen:** until the app has users, it runs on Render (`render.yaml`, runbook in `deploy/render/`):
+- The frontend is a free static site. It passes `/api/*` to the API, so the browser sees one site.
+- The API is a free web service. It also runs the worker in a thread (`APPTRACKER_WORKER_IN_API`), because Render has no free background worker. If that thread stops, `/api/health` answers 503 and Render restarts the service.
+- The database is Render Postgres 18, free for its first month, then the paid plan.
+- Email goes through Resend's free tier (`APPTRACKER_EMAIL_SENDER=resend`), called with the standard library: no new dependency.
+
+**Why:** with no users yet, the AWS plan (decision 1, about $20–40 a month) pays for capacity nobody uses, and credits are better kept for later projects. The code doesn't change between hosts: only settings do.
+
+**Given up, for now:**
+- The free API sleeps after about 15 idle minutes. The first visit then waits up to a minute, and reminders due while it sleeps go out when it wakes.
+- The free database has no backups. The paid plan adds them.
+
+`deploy/aws/` and the SES sender stay in the repo, ready for when the app has users: decision 1 still describes the target.

@@ -2,9 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import PostgresDsn
+from pydantic import PostgresDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The repo root's .env, shared with compose.yaml. In production there is no file:
@@ -24,10 +24,21 @@ class Settings(BaseSettings):
     # The address the browser app is served from. Requests that change data must come from it
     # (the Origin check against CSRF, decision 4). Production: https://apptracker.fyi
     public_origin: str = "http://localhost:5173"
-    # How the worker delivers email (decision 5): "console" prints it, "ses" sends it (production).
-    email_sender: Literal["console", "ses"] = "console"
-    # The sender of every email. SES only sends from a verified domain or address.
+    # How the worker delivers email (decision 5): "console" prints it; "resend" (Render) and "ses"
+    # (AWS) send it.
+    email_sender: Literal["console", "resend", "ses"] = "console"
+    # The sender of every email. Resend and SES only send from a verified domain.
     email_from: str = "App Tracker <no-reply@apptracker.fyi>"
+    resend_api_key: SecretStr | None = None
+    # Run the worker in a thread of the API process, for hosts without a separate worker
+    # (Render's free plan). Docker and AWS run it as its own container instead.
+    worker_in_api: bool = False
+
+    @model_validator(mode="after")
+    def resend_needs_a_key(self) -> Self:
+        if self.email_sender == "resend" and not self.resend_api_key:
+            raise ValueError("APPTRACKER_EMAIL_SENDER=resend needs APPTRACKER_RESEND_API_KEY")
+        return self
 
 
 @lru_cache
