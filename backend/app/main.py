@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
 from app.errors import register_error_handlers
 from app.migrate import migrate
+from app.profile.routes import router as profile_router
 from app.searches.routes import router as searches_router
 
 
@@ -35,6 +36,7 @@ app = FastAPI(title="App Tracker API", lifespan=lifespan, dependencies=[Depends(
 register_error_handlers(app)
 app.include_router(auth_router)
 app.include_router(searches_router)
+app.include_router(profile_router)
 
 
 class HealthResponse(BaseModel):
