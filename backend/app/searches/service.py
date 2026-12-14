@@ -20,6 +20,14 @@ def list_searches(conn: Conn, user_id: int, include_archived: bool) -> list[Sear
     return repository.list_searches(conn, user_id, include_archived)
 
 
+def get_search(conn: Conn, user_id: int, search_id: int) -> Search:
+    """The user's search, or 404. Other features call this to check ownership."""
+    search = repository.find_search(conn, user_id, search_id)
+    if search is None:
+        raise NOT_FOUND
+    return search
+
+
 def create_search(conn: Conn, user_id: int, body: CreateSearchRequest) -> Search:
     term = f"{body.term_season.title()} {body.term_year}"
     try:

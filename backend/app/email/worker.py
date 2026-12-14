@@ -14,6 +14,7 @@ import psycopg
 from psycopg import Connection
 from psycopg.rows import TupleRow
 
+from app.applications import service as applications_service
 from app.auth import service as auth_service
 from app.config import get_settings
 from app.email import service as email_service
@@ -26,9 +27,10 @@ POLL_SECONDS = 5
 HOUSEKEEPING_SECONDS = 60 * 60
 
 # Each feature deletes what it no longer needs (data-model.md, "Housekeeping"). Purging deleted
-# accounts and soft-deleted applications is added with those features (steps 9 and 7).
+# accounts is added with that feature (step 9).
 CLEANUPS: tuple[Callable[[Connection[TupleRow]], dict[str, int]], ...] = (
     auth_service.delete_expired,
+    applications_service.delete_expired,
     email_service.delete_expired,
 )
 

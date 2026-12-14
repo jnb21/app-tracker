@@ -12,6 +12,7 @@ class CurrentUser:
     email: str
     display_name: str | None
     mode: str
+    time_zone: str  # an IANA name, e.g. America/Toronto: "today" is the user's today
     email_verified_at: datetime | None
     onboarded_at: datetime | None
     session_id: int

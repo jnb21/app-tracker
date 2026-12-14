@@ -4,6 +4,7 @@ import os
 import threading
 from datetime import UTC, datetime, timedelta
 
+from app.applications import service as applications_service
 from app.auth import service as auth_service
 from app.config import get_settings
 from app.email import service as email_service
@@ -88,6 +89,30 @@ def test_rate_limit_events_go_after_24_hours(db: Conn) -> None:
 
     assert auth_service.delete_expired(db)["rate_limit_events"] == 1
     assert remaining(db, "rate_limit_events") == [recent]
+
+
+# applications
+
+
+def test_the_trash_is_emptied_after_30_days_with_the_history(db: Conn) -> None:
+    user = add_user(db)
+    search = insert(db, "searches", user_id=user, kind="internship", name="Summer 2027",
+                    term_season="summer", term_year=2027)  # fmt: skip
+
+    def application(deleted_at: datetime | None) -> int:
+        app_id = insert(db, "applications", user_id=user, search_id=search, company="Shopify",
+                        role="Intern", deleted_at=deleted_at)  # fmt: skip
+        insert(db, "stage_changes", application_id=app_id, to_stage="applied",
+               happened_on=ago(days=40).date())  # fmt: skip
+        return app_id
+
+    application(deleted_at=ago(days=31))
+    recently_deleted = application(deleted_at=ago(days=29))
+    live = application(deleted_at=None)
+
+    assert applications_service.delete_expired(db) == {"applications": 1}
+    assert remaining(db, "applications") == [recently_deleted, live]
+    assert len(remaining(db, "stage_changes")) == 2
 
 
 # email
