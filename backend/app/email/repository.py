@@ -14,13 +14,14 @@ def insert_email(
     to_address: str,
     subject: str,
     params: dict[str, str],
+    reminder_id: int | None = None,
 ) -> None:
     conn.execute(
         """
-        INSERT INTO email_outbox (user_id, template, to_address, subject, params)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO email_outbox (user_id, template, to_address, subject, params, reminder_id)
+        VALUES (%s, %s, %s, %s, %s, %s)
         """,
-        (user_id, template, to_address, subject, Jsonb(params)),
+        (user_id, template, to_address, subject, Jsonb(params), reminder_id),
     )
 
 

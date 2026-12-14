@@ -27,3 +27,12 @@ class Account:
     password_hash: str
     email_verified_at: datetime | None
     deletion_requested_at: datetime | None
+
+
+@dataclass(frozen=True)
+class ReminderRecipient:
+    """What the worker needs to know before emailing a reminder (data-model.md, section 10)."""
+
+    email: str
+    time_zone: str
+    can_receive: bool  # email confirmed, reminder emails on, no deletion pending

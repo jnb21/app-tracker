@@ -32,9 +32,11 @@ def queue_email(
     to_address: str,
     subject: str,
     params: dict[str, str],
+    reminder_id: int | None = None,
 ) -> None:
-    """Add an email to the outbox, in the caller's transaction: it is sent only if that commits."""
-    repository.insert_email(conn, user_id, template, to_address, subject, params)
+    """Add an email to the outbox, in the caller's transaction: it is sent only if that commits.
+    A "reminder" email names its reminder (the database allows one email per reminder)."""
+    repository.insert_email(conn, user_id, template, to_address, subject, params, reminder_id)
 
 
 def render_body(template: str, params: dict[str, str]) -> str:

@@ -15,6 +15,7 @@ from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
 from app.errors import register_error_handlers
+from app.events.routes import router as events_router
 from app.migrate import migrate
 from app.notes.routes import router as notes_router
 from app.postings.routes import router as postings_router
@@ -43,6 +44,7 @@ app.include_router(profile_router)
 app.include_router(applications_router)
 app.include_router(notes_router)
 app.include_router(postings_router)
+app.include_router(events_router)
 
 
 class HealthResponse(BaseModel):

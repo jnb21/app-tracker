@@ -13,7 +13,7 @@ from psycopg import Connection
 from psycopg.rows import TupleRow
 
 from app.auth import repository
-from app.auth.models import CurrentUser
+from app.auth.models import CurrentUser, ReminderRecipient
 from app.auth.passwords import (
     check_new_password,
     hash_password,
@@ -45,6 +45,13 @@ def complete_onboarding(conn: Conn, user: CurrentUser, mode: str) -> CurrentUser
     if onboarded_at is None:
         raise ApiError(409, "already_onboarded", "You've already answered the welcome survey.")
     return replace(user, mode=mode, onboarded_at=onboarded_at)
+
+
+# reminders (asked by the worker)
+
+
+def reminder_recipient(conn: Conn, user_id: int) -> ReminderRecipient | None:
+    return repository.find_reminder_recipient(conn, user_id)
 
 
 # sessions
