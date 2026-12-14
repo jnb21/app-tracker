@@ -23,6 +23,8 @@ services:
         sync: false
       - key: APPTRACKER_WORKER_IN_API
         value: "true"
+      - key: APPTRACKER_DEMO_ACCOUNT # "Try the demo account" (app/demo/)
+        value: "true"
       - key: APPTRACKER_EMAIL_SENDER
         value: resend
       - key: APPTRACKER_EMAIL_FROM

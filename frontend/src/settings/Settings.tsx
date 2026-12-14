@@ -11,16 +11,37 @@ import { useAsync } from '../workspace/useAsync'
 import './Settings.css'
 
 export function Settings() {
+  const { is_demo: demo } = useMe()
   return (
     <div className="settings">
       <h1>Settings</h1>
-      <ProfileSection />
+      {demo && (
+        <p className="alert alert-info">
+          This is the shared demo account, so only the appearance can be changed here. Create your
+          own account to try the rest.
+        </p>
+      )}
+      <Locked when={demo}>
+        <ProfileSection />
+      </Locked>
       <AppearanceSection />
-      <PasswordSection />
-      <EmailSection />
-      <DevicesSection />
-      <DeleteSection />
+      <Locked when={demo}>
+        <PasswordSection />
+        <EmailSection />
+        <DevicesSection />
+        <DeleteSection />
+      </Locked>
     </div>
+  )
+}
+
+/** On the shared demo account, every control inside is disabled (the API refuses them too). */
+function Locked({ when, children }: { when: boolean; children: ReactNode }) {
+  if (!when) return children
+  return (
+    <fieldset className="settings-locked" disabled>
+      {children}
+    </fieldset>
   )
 }
 

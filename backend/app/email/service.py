@@ -8,6 +8,7 @@ from string import Template
 from psycopg import Connection
 from psycopg.rows import TupleRow
 
+from app.config import DEMO_EMAIL
 from app.email import repository
 from app.email.models import OutboxEmail
 from app.email.senders import Sender, SendError
@@ -35,7 +36,13 @@ def queue_email(
     reminder_id: int | None = None,
 ) -> None:
     """Add an email to the outbox, in the caller's transaction: it is sent only if that commits.
-    A "reminder" email names its reminder (the database allows one email per reminder)."""
+    A "reminder" email names its reminder (the database allows one email per reminder).
+
+    Nothing is ever sent to the shared demo account: example.com accepts no mail, and bounces
+    would hurt the domain's sending reputation."""
+    if to_address == DEMO_EMAIL:
+        logger.info("Not emailing the demo account (%s)", template)
+        return
     repository.insert_email(conn, user_id, template, to_address, subject, params, reminder_id)
 
 

@@ -30,6 +30,7 @@ services:
       APPTRACKER_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APPTRACKER_PUBLIC_ORIGIN: http://localhost:8090 # must match the address in the browser
       APPTRACKER_EMAIL_SENDER: console
+      APPTRACKER_DEMO_ACCOUNT: "true" # "Try the demo account" (app/demo/)
     depends_on:
       db:
         condition: service_healthy

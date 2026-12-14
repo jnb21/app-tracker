@@ -2,6 +2,10 @@
 
 A tracker for students' internship applications: fast to add to, easy to read at 400–500 applications a term, with email reminders so no interview or online assessment is missed.
 
+**Live:** https://apptracker.fyi
+
+**Try it without signing up:** click **Try the demo account** on the sign-in page, or sign in with `demo@example.com` / `Demo-2027-tracker`. It's shared by everyone, so its profile, password and email can't be changed, and its sample data (40 applications, plus last year's archived search) is refilled when the API starts and most of it is gone. `cd backend && uv run python -m app.demo` resets it by hand. `APPTRACKER_DEMO_ACCOUNT=true` turns it on (Docker and Render have it on).
+
 This is a from-scratch rebuild. Its purpose, decisions and data model are in `docs/`:
 - [`docs/purpose.md`](docs/purpose.md): what the app is for, who it serves, and its scope
 - [`docs/decisions.md`](docs/decisions.md): architecture decisions and their trade-offs

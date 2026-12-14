@@ -77,6 +77,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | ✅ | Add an application with autofill; detail view with history, notes and events |
 | ✅ | Upcoming panel and reminder statuses |
 | ✅ | Profile and settings |
+| 🔄 | The demo account from the old app: "Try the demo account", the same sample data, locked settings |
 
 ## Step 11: production
 
@@ -93,4 +94,4 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 ## Later (purpose §4)
 
-Company logos · drafts of unfinished applications · moving an application to another term · Google sign-in · demo account · key points of a posting · the Ask assistant (agent service, pgvector) · resume and cover letter per application · salary · CSV export and import · calendar export (`.ics`) · the full-time version · the future app.
+Company logos · drafts of unfinished applications · moving an application to another term · Google sign-in · key points of a posting · the Ask assistant (agent service, pgvector) · resume and cover letter per application · salary · CSV export and import · calendar export (`.ics`) · the full-time version · the future app.

@@ -5,6 +5,14 @@
   padding: var(--space-6) var(--space-8) var(--space-10);
 }
 
+.settings-locked {
+  display: contents;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .settings-section {
   display: grid;
   gap: var(--space-4);

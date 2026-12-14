@@ -7,6 +7,11 @@ from typing import Literal, Self
 from pydantic import PostgresDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The shared demo account behind "Try the demo account" (app/demo/). Public on purpose: the
+# sign-in page and the README show them. It can't change its password, email or profile.
+DEMO_EMAIL = "demo@example.com"
+DEMO_PASSWORD = "Demo-2027-tracker"  # noqa: S105  (public: shown on the sign-in page)
+
 # The repo root's .env, shared with compose.yaml. In production there is no file:
 # the values come from real environment variables.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -33,6 +38,9 @@ class Settings(BaseSettings):
     # Run the worker in a thread of the API process, for hosts without a separate worker
     # (Render's free plan). Docker and AWS run it as its own container instead.
     worker_in_api: bool = False
+    # Create the demo account at startup, and refill its sample data when visitors have deleted
+    # most of it (app/demo/). Off in tests and by default.
+    demo_account: bool = False
 
     @model_validator(mode="after")
     def resend_needs_a_key(self) -> Self:

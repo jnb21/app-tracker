@@ -35,6 +35,7 @@ flowchart LR
 2. **Only `routes.py` knows about HTTP** (requests, cookies, status codes). The others can be called from the worker or from tests the same way.
 3. **Only `repository.py` contains SQL.** Values go through placeholders, and names through `psycopg.sql` (decision 2).
 4. **A feature uses another feature through its `service.py`**, never through its repository. That keeps each table owned by one feature.
+   - **The one exception: `demo/repository.py`** writes the demo account's sample rows (searches, applications, stage history, notes, events, reminders) directly. They're dated in the past, which no feature's service can do, and every query is limited to the demo account's rows. The account itself is created through `auth/service.py`.
 5. **The transaction belongs to the request** (`get_db`). Services and repositories never commit, except for a write that must survive a failure (such as a failed sign-in), and that's done in the service with a comment saying why.
 
 **Example: one request through the layers (sign-in)**
@@ -82,6 +83,9 @@ backend/app/
 ├── applications/      applications, stages and history, bulk changes, summary
 ├── notes/             notes on applications
 ├── events/            events and the reminders they plan
+├── demo/              the shared demo account: created or repaired at startup, sample data refilled
+│   ├── service.py  repository.py  __main__.py (`python -m app.demo` resets it)
+│   ├── + sample.py        helper: the sample companies, roles, notes and stage weights
 └── postings/          fetching a posting page and filling the form (autofill)
 ```
 

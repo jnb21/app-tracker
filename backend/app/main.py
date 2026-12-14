@@ -14,6 +14,7 @@ from app.auth.dependencies import check_origin
 from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
+from app.demo import service as demo_service
 from app.email.worker import BackgroundWorker, sender_from
 from app.errors import register_error_handlers
 from app.events.routes import router as events_router
@@ -26,11 +27,14 @@ from app.searches.routes import router as searches_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Runs once at startup (migrate, open the pool, maybe start the worker) and once at shutdown
-    (stop them)."""
+    """Runs once at startup (migrate, maybe the demo account, open the pool, maybe start the
+    worker) and once at shutdown (stop them)."""
     settings = get_settings()
     database_url = str(settings.database_url)
     migrate(database_url)  # refuses to start if a migration fails or was edited
+    if settings.demo_account:
+        with psycopg.connect(database_url) as conn:  # commits on success
+            demo_service.ensure_demo_account(conn)
     app.state.pool = open_pool(database_url)
     app.state.worker = None
     if settings.worker_in_api:
