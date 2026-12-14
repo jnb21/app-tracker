@@ -181,3 +181,25 @@ def set_reminder_status(conn: Conn, reminder_id: int, status: str) -> None:
         "UPDATE reminders SET status = %s, updated_at = now() WHERE id = %s",
         (status, reminder_id),
     )
+
+
+def scheduled_events_of_user(conn: Conn, user_id: int) -> list[Event]:
+    """Every scheduled event on the user's live applications, locked for the transaction."""
+    query = sql.SQL(
+        "SELECT {cols} FROM events e JOIN applications a ON a.id = e.application_id "
+        "WHERE a.user_id = %s AND a.deleted_at IS NULL AND e.status = 'scheduled' "
+        "ORDER BY e.id FOR UPDATE OF e"
+    ).format(cols=EVENT_COLUMNS)
+    with conn.cursor(row_factory=class_row(Event)) as cur:
+        return cur.execute(query, (user_id,)).fetchall()
+
+
+def cancel_pending_reminders_of_user(conn: Conn, user_id: int) -> None:
+    conn.execute(
+        """
+        UPDATE reminders r SET status = 'cancelled', updated_at = now()
+        FROM applications a
+        WHERE a.id = r.application_id AND a.user_id = %s AND r.status = 'pending'
+        """,
+        (user_id,),
+    )

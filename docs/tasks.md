@@ -45,27 +45,27 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | ✅ | Applications list: filters, search (including notes), sort, pages |
 | ✅ | Stages: move, history, undo the last move, correct a date |
 | ✅ | Bulk stage changes and deletes |
-| 🔄 | Summary: counts per stage, "needs attention" (including no response in 30 days) |
-| 🔄 | Notes |
-| 🔄 | Autofill: fetch a posting link safely (time and size limits, public addresses only), extract the fields without AI |
+| ✅ | Summary: counts per stage, "needs attention" (including no response in 30 days) |
+| ✅ | Notes |
+| ✅ | Autofill: fetch a posting link safely (time and size limits, public addresses only), extract the fields without AI |
 
 ## Step 8: events and reminders (core job 4)
 
 | | Task |
 | --- | --- |
-| 🔄 | Events: add, reschedule, done, cancel, the "Upcoming" panel |
-| 🔄 | Planning reminders (48 h before, the morning of, in the user's time zone) |
-| 🔄 | Worker: turn due reminders into emails (missed and skipped shown in the app) |
+| ✅ | Events: add, reschedule, done, cancel, the "Upcoming" panel |
+| ✅ | Planning reminders (48 h before, the morning of, in the user's time zone) |
+| ✅ | Worker: turn due reminders into emails (missed and skipped shown in the app) |
 
 ## Step 9: the rest of accounts (needs the worker)
 
 | | Task |
 | --- | --- |
-| | Password reset |
-| | Profile: name, phone, time zone, reminder emails |
-| | Change email and change password |
-| | Signed-in devices, sign out one or all |
-| | Account deletion with the 7-day grace period, and restore; housekeeping deletes the account after 7 days |
+| 🔄 | Password reset |
+| 🔄 | Profile: name, phone, time zone, reminder emails |
+| 🔄 | Change email and change password |
+| 🔄 | Signed-in devices, sign out one or all |
+| 🔄 | Account deletion with the 7-day grace period, and restore; housekeeping deletes the account after 7 days |
 
 ## Step 10: the frontend
 

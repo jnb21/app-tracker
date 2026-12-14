@@ -6,10 +6,10 @@ commits or raises ApiError: those decisions belong to service.py.
 
 from datetime import datetime
 
-from psycopg import Connection
+from psycopg import Connection, sql
 from psycopg.rows import TupleRow, class_row
 
-from app.auth.models import Account, CurrentUser, ReminderRecipient
+from app.auth.models import Account, CurrentUser, ReminderRecipient, SessionInfo
 from app.db import one
 
 Conn = Connection[TupleRow]
@@ -23,6 +23,15 @@ def find_account(conn: Conn, email: str) -> Account | None:
             "SELECT id, email, password_hash, email_verified_at, deletion_requested_at "
             "FROM users WHERE email = %s",
             (email,),
+        ).fetchone()
+
+
+def find_account_by_id(conn: Conn, user_id: int) -> Account | None:
+    with conn.cursor(row_factory=class_row(Account)) as cur:
+        return cur.execute(
+            "SELECT id, email, password_hash, email_verified_at, deletion_requested_at "
+            "FROM users WHERE id = %s",
+            (user_id,),
         ).fetchone()
 
 
@@ -118,8 +127,9 @@ def find_session_user(conn: Conn, hash: bytes) -> CurrentUser | None:
     with conn.cursor(row_factory=class_row(CurrentUser)) as cur:
         return cur.execute(
             """
-            SELECT u.id, u.email, u.display_name, u.mode, u.time_zone, u.email_verified_at,
-                   u.onboarded_at, s.id AS session_id
+            SELECT u.id, u.email, u.display_name, u.mode, u.time_zone, u.phone,
+                   u.reminder_emails, u.email_verified_at, u.onboarded_at,
+                   u.deletion_requested_at, s.id AS session_id
             FROM sessions s JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = %s AND s.expires_at > now()
             """,
@@ -283,3 +293,121 @@ def delete_old_rate_limit_events(conn: Conn) -> int:
     return conn.execute(
         "DELETE FROM rate_limit_events WHERE created_at < now() - interval '24 hours'"
     ).rowcount
+
+
+# account changes (step 9)
+
+PROFILE_FIELDS = ("display_name", "phone", "time_zone", "reminder_emails")
+
+
+def update_profile(conn: Conn, user_id: int, changes: dict[str, object]) -> None:
+    if not changes or not set(changes) <= set(PROFILE_FIELDS):
+        raise ValueError(f"can't update {sorted(changes)}: only {PROFILE_FIELDS}")
+    query = sql.SQL("UPDATE users SET {assignments}, updated_at = now() WHERE id = %s").format(
+        assignments=sql.SQL(", ").join(
+            sql.SQL("{} = %s").format(sql.Identifier(name)) for name in changes
+        )
+    )
+    conn.execute(query, [*changes.values(), user_id])
+
+
+def change_email(conn: Conn, user_id: int, new_email: str) -> None:
+    """The new address is confirmed by the link that led here. Raises UniqueViolation if another
+    account took it meanwhile."""
+    conn.execute(
+        """
+        UPDATE users SET email = %s, email_verified_at = now(), updated_at = now()
+        WHERE id = %s
+        """,
+        (new_email, user_id),
+    )
+
+
+def set_deletion_requested(conn: Conn, user_id: int, requested: bool) -> datetime | None:
+    """Start (or cancel) the 7-day grace period. Returns when it started."""
+    row = conn.execute(
+        """
+        UPDATE users SET deletion_requested_at = CASE WHEN %s THEN now() END, updated_at = now()
+        WHERE id = %s RETURNING deletion_requested_at
+        """,
+        (requested, user_id),
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def delete_accounts_past_grace(conn: Conn) -> int:
+    """Accounts whose deletion was requested more than 7 days ago. Everything they own cascades."""
+    return conn.execute(
+        "DELETE FROM users WHERE deletion_requested_at < now() - interval '7 days'"
+    ).rowcount
+
+
+# one-time links: password reset and email change (auth_tokens)
+
+
+def replace_token(
+    conn: Conn, user_id: int, purpose: str, hash: bytes, lifetime: str, new_email: str | None = None
+) -> None:
+    """Store a new token, deleting the unused older ones for the same purpose: only the newest
+    link works."""
+    conn.execute(
+        "DELETE FROM auth_tokens WHERE user_id = %s AND purpose = %s AND used_at IS NULL",
+        (user_id, purpose),
+    )
+    conn.execute(
+        """
+        INSERT INTO auth_tokens (user_id, purpose, token_hash, new_email, expires_at)
+        VALUES (%s, %s, %s, %s, now() + %s::interval)
+        """,
+        (user_id, purpose, hash, new_email, lifetime),
+    )
+
+
+def use_token(conn: Conn, hash: bytes, purpose: str) -> tuple[int, str | None] | None:
+    """Mark a token used and return (user id, new email), in one statement, so two clicks can't
+    both win. None if it's unknown, used or expired."""
+    row = conn.execute(
+        """
+        UPDATE auth_tokens SET used_at = now()
+        WHERE token_hash = %s AND purpose = %s AND used_at IS NULL AND expires_at > now()
+        RETURNING user_id, new_email
+        """,
+        (hash, purpose),
+    ).fetchone()
+    return None if row is None else (int(row[0]), row[1])
+
+
+def emails_last_hour(conn: Conn, user_id: int, template: str) -> int:
+    """Counted in the outbox, because old tokens are deleted whenever a new link is made."""
+    row = one(
+        conn.execute(
+            """
+            SELECT count(*) FROM email_outbox
+            WHERE user_id = %s AND template = %s AND created_at > now() - interval '1 hour'
+            """,
+            (user_id, template),
+        ).fetchone()
+    )
+    return int(row[0])
+
+
+# signed-in devices
+
+
+def list_sessions(conn: Conn, user_id: int) -> list[SessionInfo]:
+    with conn.cursor(row_factory=class_row(SessionInfo)) as cur:
+        return cur.execute(
+            """
+            SELECT id, persistent, created_at, last_seen_at, user_agent, host(ip) AS ip
+            FROM sessions WHERE user_id = %s AND expires_at > now()
+            ORDER BY last_seen_at DESC, id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+
+
+def delete_user_session(conn: Conn, user_id: int, session_id: int) -> bool:
+    cursor = conn.execute(
+        "DELETE FROM sessions WHERE id = %s AND user_id = %s", (session_id, user_id)
+    )
+    return cursor.rowcount == 1

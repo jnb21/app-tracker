@@ -12,9 +12,12 @@ from app.auth.cookies import clear_session_cookie, set_session_cookie
 from app.auth.dependencies import client_network, current_user
 from app.auth.models import CurrentUser
 from app.auth.schemas import (
+    EmailChangeConfirm,
     LoginRequest,
     MeResponse,
     MessageResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
     RegisterRequest,
     ResendRequest,
     VerifyEmailRequest,
@@ -70,3 +73,23 @@ def login(body: LoginRequest, request: Request, response: Response, db: Db) -> M
 def logout(user: User, db: Db, response: Response) -> None:
     service.end_session(db, user)
     clear_session_cookie(response)
+
+
+@router.post("/auth/password-reset/request", status_code=202)
+def request_password_reset(body: PasswordResetRequest, db: Db) -> MessageResponse:
+    """Always 202, whether or not the email has an account."""
+    return MessageResponse(message=service.request_password_reset(db, body.email))
+
+
+@router.post("/auth/password-reset/confirm")
+def reset_password(body: PasswordResetConfirm, db: Db) -> MessageResponse:
+    """Set a new password with the emailed link. Every device is signed out."""
+    service.reset_password(db, body.token, body.password)
+    return MessageResponse(message="Your password was changed. Sign in with the new one.")
+
+
+@router.post("/auth/confirm-email-change")
+def confirm_email_change(body: EmailChangeConfirm, db: Db) -> MessageResponse:
+    """Use the link sent to the new address. It works without being signed in."""
+    service.confirm_email_change(db, body.token)
+    return MessageResponse(message="Your email address was changed.")

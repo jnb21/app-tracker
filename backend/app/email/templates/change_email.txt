@@ -1,0 +1,9 @@
+Hi,
+
+To make this the email address of your App Tracker account, open this link:
+
+$link
+
+The link works once and expires in 24 hours. If you didn't ask for this, you can ignore this email.
+
+App Tracker
