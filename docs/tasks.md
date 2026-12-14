@@ -71,20 +71,20 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 | | Task |
 | --- | --- |
-| 🔄 | Vite + React + TypeScript skeleton, ESLint + Prettier, API types generated from OpenAPI, CI job |
-| 🔄 | Sign-up, confirm, sign-in, sign-out pages |
-| 🔄 | Main screen: searches, the applications list, the pipeline cards |
-| 🔄 | Add an application with autofill; detail view with history, notes and events |
-| 🔄 | Upcoming panel and reminder statuses |
-| 🔄 | Profile and settings |
+| ✅ | Vite + React + TypeScript skeleton, ESLint + Prettier, API types generated from OpenAPI, CI job |
+| ✅ | Sign-up, confirm, sign-in, sign-out pages |
+| ✅ | Main screen: searches, the applications list, the pipeline cards |
+| ✅ | Add an application with autofill; detail view with history, notes and events |
+| ✅ | Upcoming panel and reminder statuses |
+| ✅ | Profile and settings |
 
 ## Step 11: production
 
 | | Task |
 | --- | --- |
-| 🔄 | Backend and frontend Dockerfiles; `compose.yaml` runs the whole app locally: Caddy (the frontend and `/api`), API, worker, Postgres |
-| | Production compose file for EC2 (`deploy/aws/`): HTTPS, secrets, restart policies |
-| | SES sender (`APPTRACKER_EMAIL_SENDER=ses`), with its AWS credentials |
+| ✅ | Backend and frontend Dockerfiles; `compose.yaml` runs the whole app locally: Caddy (the frontend and `/api`), API, worker, Postgres |
+| 🔄 | Production compose file for EC2 (`deploy/aws/`): HTTPS, secrets, restart policies, CSP, and the runbook |
+| 🔄 | SES sender (`APPTRACKER_EMAIL_SENDER=ses`), credentials from the server's IAM role |
 | | SES: verify the domain (SPF, DKIM, DMARC), leave the sandbox |
 | | Nightly backups to S3, and a tested restore |
 | | Preview on a separate address, then move apptracker.fyi to the new app (decision 8) |

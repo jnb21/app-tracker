@@ -24,8 +24,10 @@ class Settings(BaseSettings):
     # The address the browser app is served from. Requests that change data must come from it
     # (the Origin check against CSRF, decision 4). Production: https://apptracker.fyi
     public_origin: str = "http://localhost:5173"
-    # How the worker delivers email (decision 5). "ses" comes with production (step 11).
-    email_sender: Literal["console"] = "console"
+    # How the worker delivers email (decision 5): "console" prints it, "ses" sends it (production).
+    email_sender: Literal["console", "ses"] = "console"
+    # The sender of every email. SES only sends from a verified domain or address.
+    email_from: str = "App Tracker <no-reply@apptracker.fyi>"
 
 
 @lru_cache

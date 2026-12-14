@@ -69,7 +69,7 @@ def test_an_unreachable_database_is_retried_not_fatal(caplog: pytest.LogCaptureF
 
 def test_an_unknown_sender_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown email sender"):
-        make_sender("carrier_pigeon")
+        make_sender("carrier_pigeon", "x@y.z")
 
 
 def test_the_process_sends_then_stops_cleanly_on_sigterm(committed_db: Conn) -> None:

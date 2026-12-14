@@ -1,0 +1,79 @@
+# Production: the whole app on one EC2 server (README.md in this folder).
+# Run here: ./deploy.sh. Every value comes from .env next to this file (never committed;
+# the names are in .env.example). Only web publishes ports (80 and 443).
+name: apptracker-prod
+
+x-backend-env: &backend-env
+  APPTRACKER_ENVIRONMENT: production
+  APPTRACKER_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  APPTRACKER_PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
+  APPTRACKER_EMAIL_SENDER: ${EMAIL_SENDER:-ses}
+  APPTRACKER_EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM in .env}
+  # boto3 reads the region from here and its credentials from the server's IAM role.
+  AWS_REGION: ${AWS_REGION:-ca-central-1}
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg19-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Runs the migrations when it starts, then answers /api. Private network only.
+  api:
+    build: ../../backend
+    image: apptracker-backend:prod
+    restart: unless-stopped
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # The same image: reminders, sending email through SES, hourly housekeeping.
+  worker:
+    image: apptracker-backend:prod
+    command: ["python", "-m", "app.email.worker"]
+    restart: unless-stopped
+    environment: *backend-env
+    depends_on:
+      api:
+        condition: service_healthy
+    stop_grace_period: 15s
+
+  # Caddy: HTTPS (it gets and renews the certificates itself), the built frontend, /api → api.
+  web:
+    build: ../../frontend
+    image: apptracker-web:prod
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # the certificates: keep it, or Let's Encrypt's rate limits can block new ones
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

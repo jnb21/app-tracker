@@ -19,7 +19,7 @@ from app.applications import service as applications_service
 from app.auth import service as auth_service
 from app.config import get_settings
 from app.email import service as email_service
-from app.email.senders import ConsoleSender, Sender
+from app.email.senders import ConsoleSender, Sender, SesSender
 from app.email.service import send_due_email
 from app.events import service as events_service
 
@@ -76,9 +76,11 @@ def run(conninfo: str, sender: Sender, stop: threading.Event) -> None:
             stop.wait(POLL_SECONDS)
 
 
-def make_sender(name: str) -> Sender:
+def make_sender(name: str, from_address: str) -> Sender:
     if name == "console":
         return ConsoleSender()
+    if name == "ses":
+        return SesSender(from_address)
     raise ValueError(f"unknown email sender {name!r}")
 
 
@@ -92,7 +94,7 @@ def main() -> None:
         signal.signal(signum, lambda *_: stop.set())
 
     logger.info("Worker started (sender: %s)", settings.email_sender)
-    run(str(settings.database_url), make_sender(settings.email_sender), stop)
+    run(str(settings.database_url), make_sender(settings.email_sender, settings.email_from), stop)
     logger.info("Worker stopped")
 
 
