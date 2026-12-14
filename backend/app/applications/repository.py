@@ -6,7 +6,7 @@ from datetime import date
 from psycopg import Connection, sql
 from psycopg.rows import TupleRow, class_row
 
-from app.applications.models import Application
+from app.applications.models import Application, ApplicationSummary
 from app.db import one
 
 Conn = Connection[TupleRow]
@@ -64,6 +64,80 @@ def insert_stage_change(
         """,
         (application_id, from_stage, to_stage, happened_on),
     )
+
+
+# How each sort orders the list: the key, its SQL type (to read a cursor back) and the direction.
+# The id breaks ties, in the same direction, so every row has one exact place in the order.
+# "applied": saved applications (no date) go last, by treating their date as -infinity.
+SORTS = {
+    "applied": (sql.SQL("coalesce(a.applied_on, '-infinity'::date)"), "date", "DESC"),
+    "company": (sql.SQL("a.company_key"), "text", "ASC"),
+    "activity": (sql.SQL("a.stage_changed_at"), "timestamptz", "DESC"),
+}
+# What a cursor stores for each sort: the raw column, so it can be a real Python value.
+CURSOR_COLUMNS = {"applied": "applied_on", "company": "company_key", "activity": "stage_changed_at"}
+
+
+def list_page(
+    conn: Conn,
+    user_id: int,
+    search_id: int,
+    *,
+    stages: list[str] | None,
+    pattern: str | None,
+    sort: str,
+    after: tuple[object, int] | None,
+    limit: int,
+) -> list[ApplicationSummary]:
+    """One page of the list, in `sort` order, starting after the `after` (value, id) position.
+
+    `pattern` is an ILIKE pattern matched against company, role, location and notes.
+    """
+    key, key_type, direction = SORTS[sort]
+    conditions: list[sql.Composable] = [
+        sql.SQL("a.search_id = %(search_id)s AND a.user_id = %(user_id)s AND a.deleted_at IS NULL")
+    ]
+    if stages:
+        conditions.append(sql.SQL("a.stage = ANY(%(stages)s)"))
+    if pattern:
+        conditions.append(
+            sql.SQL(
+                "(a.company ILIKE %(pattern)s OR a.role ILIKE %(pattern)s"
+                " OR a.location ILIKE %(pattern)s"
+                " OR EXISTS (SELECT 1 FROM notes n"
+                "            WHERE n.application_id = a.id AND n.body ILIKE %(pattern)s))"
+            )
+        )
+    if after is not None:
+        # A row comparison: everything after (value, id) in this order. The cursor's value is
+        # put through the same key expression as the column (coalesce for "applied").
+        after_key = (
+            sql.SQL("coalesce(%(after)s::date, '-infinity'::date)")
+            if sort == "applied"
+            else sql.SQL("%(after)s::{}").format(sql.SQL(key_type))
+        )
+        conditions.append(
+            sql.SQL("({key}, a.id) {op} ({after_key}, %(after_id)s)").format(
+                key=key, op=sql.SQL("<" if direction == "DESC" else ">"), after_key=after_key
+            )
+        )
+    query = sql.SQL(
+        "SELECT a.id, a.search_id, a.company, a.role, a.location, a.work_mode, a.posting_url,"
+        " a.stage, a.stage_changed_at, a.applied_on, a.created_at, a.updated_at,"
+        " a.{cursor_column} AS cursor_value"
+        " FROM applications a WHERE {conditions}"
+        " ORDER BY {key} {direction}, a.id {direction} LIMIT %(limit)s"
+    ).format(
+        cursor_column=sql.Identifier(CURSOR_COLUMNS[sort]),
+        conditions=sql.SQL(" AND ").join(conditions),
+        key=key,
+        direction=sql.SQL(direction),
+    )
+    params = {"search_id": search_id, "user_id": user_id, "stages": stages, "pattern": pattern,
+              "after": None if after is None else after[0],
+              "after_id": None if after is None else after[1], "limit": limit}  # fmt: skip
+    with conn.cursor(row_factory=class_row(ApplicationSummary)) as cur:
+        return cur.execute(query, params).fetchall()
 
 
 def find_application(conn: Conn, user_id: int, application_id: int) -> Application | None:

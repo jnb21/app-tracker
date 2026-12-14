@@ -41,8 +41,8 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | --- | --- |
 | ✅ | Searches: create, list, rename, archive, delete when empty |
 | ✅ | Onboarding survey (`mode`) and the first search |
-| 🔄 | Applications: create (duplicate warning), detail, edit, soft delete and undo; housekeeping purges them after 30 days |
-| | Applications list: filters, search (including notes), sort, pages |
+| ✅ | Applications: create (duplicate warning), detail, edit, soft delete and undo; housekeeping purges them after 30 days |
+| 🔄 | Applications list: filters, search (including notes), sort, pages |
 | | Stages: move, history, undo the last move, correct a date |
 | | Bulk stage changes and deletes |
 | | Summary: counts per stage, "needs attention" (including no response in 30 days) |

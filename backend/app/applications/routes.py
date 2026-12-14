@@ -3,14 +3,18 @@ response (decision 11)."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from psycopg import Connection
 from psycopg.rows import TupleRow
 
 from app.applications import service
 from app.applications.schemas import (
+    ApplicationPage,
     ApplicationResponse,
+    ApplicationSummaryResponse,
     CreateApplicationRequest,
+    Sort,
+    Stage,
     UpdateApplicationRequest,
 )
 from app.auth.dependencies import current_user
@@ -23,6 +27,28 @@ Db = Annotated[Connection[TupleRow], Depends(get_db)]
 User = Annotated[CurrentUser, Depends(current_user)]
 # A bigint: anything larger would make Postgres fail with a 500 instead of a clean 422.
 Id = Annotated[int, Path(ge=1, le=2**63 - 1)]
+
+
+@router.get("/searches/{search_id}/applications")
+def list_applications(
+    search_id: Id,
+    user: User,
+    db: Db,
+    stage: Annotated[list[Stage] | None, Query()] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    sort: Sort = "applied",
+    cursor: Annotated[str | None, Query(max_length=500)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> ApplicationPage:
+    """One page of the list. stage can repeat (?stage=applied&stage=interviewing). q searches
+    company, role, location and notes."""
+    rows, next_cursor = service.list_applications(
+        db, user, search_id,
+        stages=stage, query=(q or "").strip() or None, sort=sort, cursor=cursor, limit=limit,
+    )  # fmt: skip
+    return ApplicationPage(
+        applications=[ApplicationSummaryResponse.of(row) for row in rows], next_cursor=next_cursor
+    )
 
 
 @router.post("/searches/{search_id}/applications", status_code=201)
