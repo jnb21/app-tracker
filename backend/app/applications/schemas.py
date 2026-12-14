@@ -3,9 +3,9 @@
 from datetime import date, datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, BeforeValidator, StringConstraints, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 
-from app.applications.models import Application, ApplicationSummary
+from app.applications.models import Application, ApplicationSummary, StageChange
 
 Stage = Literal[
     "saved", "applied", "online_assessment", "interviewing",
@@ -118,3 +118,49 @@ class ApplicationSummaryResponse(BaseModel):
 class ApplicationPage(BaseModel):
     applications: list[ApplicationSummaryResponse]
     next_cursor: str | None  # pass it back as ?cursor= for the next page; null on the last one
+
+
+class MoveStageRequest(BaseModel):
+    stage: Stage
+    happened_on: date | None = None  # defaults to the user's today; never in the future
+
+
+class CorrectDateRequest(BaseModel):
+    happened_on: date
+
+
+class StageChangeResponse(BaseModel):
+    id: int
+    from_stage: str | None  # null on the first row, when the application was added
+    to_stage: str
+    happened_on: date
+    recorded_at: datetime
+
+    @classmethod
+    def of(cls, change: StageChange) -> Self:
+        return cls(
+            id=change.id,
+            from_stage=change.from_stage,
+            to_stage=change.to_stage,
+            happened_on=change.happened_on,
+            recorded_at=change.recorded_at,
+        )
+
+
+class BulkRequest(BaseModel):
+    """Several applications at once (all or nothing)."""
+
+    ids: list[Annotated[int, Field(ge=1, le=2**63 - 1)]] = Field(min_length=1, max_length=200)
+    action: Literal["move", "delete"]
+    stage: Stage | None = None  # required for "move"
+    happened_on: date | None = None
+
+    @model_validator(mode="after")
+    def move_needs_a_stage(self) -> Self:
+        if self.action == "move" and self.stage is None:
+            raise ValueError("a move needs a stage")
+        return self
+
+
+class BulkResponse(BaseModel):
+    changed: int

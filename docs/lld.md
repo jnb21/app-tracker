@@ -125,11 +125,11 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`, `limit`) | ✅ |
 | GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | ✅ |
 | POST | `/applications/{id}/restore` | Undo a delete | ✅ |
-| POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | |
-| POST | `/applications/{id}/stage/undo` | Undo the last move, right after it | |
-| POST | `/applications/bulk` | Change the stage of, or delete, several at once | |
-| GET | `/applications/{id}/history` | The dated stage history | |
-| PATCH | `/stage-changes/{id}` | Correct when a move happened (`happened_on`) | |
+| POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | ✅ |
+| POST | `/applications/{id}/stage/undo` | Undo the last move, within 10 minutes of it | ✅ |
+| POST | `/applications/bulk` | Change the stage of, or delete, several at once | ✅ |
+| GET | `/applications/{id}/history` | The dated stage history | ✅ |
+| PATCH | `/stage-changes/{id}` | Correct when a move happened (`happened_on`) | ✅ |
 | GET, POST | `/applications/{id}/notes` | List / add | |
 | PATCH, DELETE | `/notes/{id}` | Edit / delete | |
 | GET, POST | `/applications/{id}/events` | List / add (plans its reminders) | |
@@ -313,9 +313,12 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 409 | `already_onboarded` | The welcome survey was already answered |
 | 409 | `search_exists` | A search for this term already exists |
 | 409 | `search_not_empty` | Deleting a search that has applications (archive it instead) |
+| 409 | `same_stage` | Moving an application to the stage it's already at |
+| 409 | `nothing_to_undo` | No move in the last 10 minutes (the first history row can't be undone) |
 | 409 | `possible_duplicate` | Same company and role in this search (send `confirm_duplicate` to save anyway) |
 | 422 | `invalid_input` | Fields missing or of the wrong type (with `fields`) |
 | 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
+| 422 | `date_in_future` | An applied date or a move dated after the user's today |
 | 429 | `rate_limited` | Too many attempts (with `Retry-After`) |
 | 500 | `internal_error` | A bug. Details are only in the server log |
 | 503 | `database_unavailable` | The database can't be reached |

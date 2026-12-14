@@ -12,9 +12,14 @@ from app.applications.schemas import (
     ApplicationPage,
     ApplicationResponse,
     ApplicationSummaryResponse,
+    BulkRequest,
+    BulkResponse,
+    CorrectDateRequest,
     CreateApplicationRequest,
+    MoveStageRequest,
     Sort,
     Stage,
+    StageChangeResponse,
     UpdateApplicationRequest,
 )
 from app.auth.dependencies import current_user
@@ -81,3 +86,39 @@ def delete_application(application_id: Id, user: User, db: Db) -> Response:
 @router.post("/applications/{application_id}/restore")
 def restore_application(application_id: Id, user: User, db: Db) -> ApplicationResponse:
     return ApplicationResponse.of(service.restore_application(db, user, application_id))
+
+
+@router.post("/applications/{application_id}/stage")
+def move_stage(
+    application_id: Id, body: MoveStageRequest, user: User, db: Db
+) -> ApplicationResponse:
+    """Move to a stage and record it in the history. 409 same_stage if it's already there."""
+    return ApplicationResponse.of(
+        service.move_stage(db, user, application_id, body.stage, body.happened_on)
+    )
+
+
+@router.post("/applications/{application_id}/stage/undo")
+def undo_last_move(application_id: Id, user: User, db: Db) -> ApplicationResponse:
+    """Take back the last move, within 10 minutes of it (the Undo toast)."""
+    return ApplicationResponse.of(service.undo_last_move(db, user, application_id))
+
+
+@router.get("/applications/{application_id}/history")
+def get_history(application_id: Id, user: User, db: Db) -> list[StageChangeResponse]:
+    """The dated stage history, oldest first."""
+    return [StageChangeResponse.of(c) for c in service.get_history(db, user, application_id)]
+
+
+@router.patch("/stage-changes/{change_id}")
+def correct_date(
+    change_id: Id, body: CorrectDateRequest, user: User, db: Db
+) -> StageChangeResponse:
+    return StageChangeResponse.of(service.correct_date(db, user, change_id, body.happened_on))
+
+
+@router.post("/applications/bulk")
+def bulk_change(body: BulkRequest, user: User, db: Db) -> BulkResponse:
+    """Move or delete several applications in one transaction: all of them, or none."""
+    changed = service.bulk_change(db, user, body.ids, body.action, body.stage, body.happened_on)
+    return BulkResponse(changed=changed)

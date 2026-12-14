@@ -57,11 +57,11 @@ def search(client: TestClient, sign_in: SignIn) -> int:
     """A signed-in user with one search: five applications on different days, one saved."""
     sign_in()
     search_id = new_search(client)
-    add(client, search_id, "Beta", applied_on="2027-01-03", location="Toronto")
-    add(client, search_id, "alpha", applied_on="2027-01-05", stage="interviewing")
+    add(client, search_id, "Beta", applied_on="2026-11-03", location="Toronto")
+    add(client, search_id, "alpha", applied_on="2026-11-05", stage="interviewing")
     add(client, search_id, "Delta", stage="saved")
-    add(client, search_id, "Charlie", applied_on="2027-01-01", stage="rejected")
-    add(client, search_id, "Echo", applied_on="2027-01-03")
+    add(client, search_id, "Charlie", applied_on="2026-11-01", stage="rejected")
+    add(client, search_id, "Echo", applied_on="2026-11-03")
     return search_id
 
 
@@ -161,7 +161,7 @@ def test_a_new_application_between_pages_doesnt_shift_the_next_page(
 ) -> None:
     """The cursor remembers a position, not an offset: nothing is skipped or shown twice."""
     first = page(client, search, limit=2)
-    add(client, search, "Newest", applied_on="2027-02-01")
+    add(client, search, "Newest", applied_on="2026-12-10")
 
     second = page(client, search, limit=2, cursor=first["next_cursor"])
 
@@ -179,7 +179,7 @@ def cursor(payload: object) -> str:
         "not a cursor",
         cursor({"sort": "company", "value": "beta", "id": 1}),  # made for another sort
         cursor({"sort": "applied", "value": "not-a-date", "id": 1}),
-        cursor({"sort": "applied", "value": "2027-01-01", "id": "1; DROP TABLE"}),
+        cursor({"sort": "applied", "value": "2026-11-01", "id": "1; DROP TABLE"}),
         cursor(["no", "keys"]),
     ],
 )

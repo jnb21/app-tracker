@@ -39,3 +39,15 @@ class ApplicationSummary:
     created_at: datetime
     updated_at: datetime
     cursor_value: date | datetime | str | None
+
+
+@dataclass(frozen=True)
+class StageChange:
+    """One move in an application's history (data-model.md, section 7)."""
+
+    id: int
+    application_id: int
+    from_stage: str | None
+    to_stage: str
+    happened_on: date
+    recorded_at: datetime
