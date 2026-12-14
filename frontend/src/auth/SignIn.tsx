@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { ApiError, messageOf } from '../api/client'
 import { auth } from '../api/endpoints'
 import { Field } from '../components/Field'
+import { DEMO } from '../lib/demo'
 import { useSession } from '../lib/session'
 import { AuthLayout } from './AuthLayout'
 
@@ -15,12 +16,16 @@ export function SignIn() {
   const [error, setError] = useState<ApiError | null>(null)
   const [busy, setBusy] = useState(false)
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault()
+    void signIn(email, password, keep)
+  }
+
+  async function signIn(address: string, secret: string, remember: boolean) {
     setBusy(true)
     setError(null)
     try {
-      setMe(await auth.login({ email, password, keep_signed_in: keep }))
+      setMe(await auth.login({ email: address, password: secret, keep_signed_in: remember }))
       navigate('/')
     } catch (failure) {
       setError(
@@ -88,6 +93,20 @@ export function SignIn() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <div className="auth-demo">
+        <button
+          type="button"
+          className="btn btn-secondary btn-block"
+          disabled={busy}
+          onClick={() => void signIn(DEMO.email, DEMO.password, false)}
+        >
+          Try the demo account
+        </button>
+        <p className="muted">
+          No sign-up needed: a shared account with sample applications. The server sleeps when
+          nobody uses it, so the first sign-in can take up to a minute.
+        </p>
+      </div>
     </AuthLayout>
   )
 }

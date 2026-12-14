@@ -2683,6 +2683,10 @@
               }
             ],
             "title": "Deletion Due At"
+          },
+          "is_demo": {
+            "type": "boolean",
+            "title": "Is Demo"
           }
         },
         "type": "object",
@@ -2696,7 +2700,8 @@
           "mode",
           "email_verified",
           "onboarded",
-          "deletion_due_at"
+          "deletion_due_at",
+          "is_demo"
         ],
         "title": "MeResponse"
       },

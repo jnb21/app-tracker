@@ -958,6 +958,8 @@ export interface components {
             onboarded: boolean;
             /** Deletion Due At */
             deletion_due_at: string | null;
+            /** Is Demo */
+            is_demo: boolean;
         };
         /** MessageResponse */
         MessageResponse: {

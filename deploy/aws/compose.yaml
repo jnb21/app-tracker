@@ -9,6 +9,7 @@ x-backend-env: &backend-env
   APPTRACKER_PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
   APPTRACKER_EMAIL_SENDER: ${EMAIL_SENDER:-ses}
   APPTRACKER_EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM in .env}
+  APPTRACKER_DEMO_ACCOUNT: "true"
   # boto3 reads the region from here and its credentials from the server's IAM role.
   AWS_REGION: ${AWS_REGION:-ca-central-1}
 

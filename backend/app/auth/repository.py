@@ -45,6 +45,32 @@ def create_account(conn: Conn, email: str, password_hash: str, time_zone: str) -
     return int(row[0])
 
 
+def save_demo_user(conn: Conn, email: str, display_name: str, password_hash: str) -> int:
+    """Create the demo account, or put back what a shared account must be: its password,
+    confirmed, onboarded, no reminder emails, not being deleted."""
+    row = conn.execute(
+        """
+        INSERT INTO users (email, password_hash, display_name, mode, reminder_emails,
+                           email_verified_at, onboarded_at)
+        VALUES (%(email)s, %(hash)s, %(name)s, 'internship', false, now(), now())
+        ON CONFLICT (email) DO UPDATE SET
+            password_hash         = EXCLUDED.password_hash,
+            display_name          = %(name)s,
+            phone                 = NULL,
+            time_zone             = DEFAULT,
+            mode                  = 'internship',
+            reminder_emails       = false,
+            email_verified_at     = COALESCE(users.email_verified_at, now()),
+            onboarded_at          = COALESCE(users.onboarded_at, now()),
+            deletion_requested_at = NULL,
+            updated_at            = now()
+        RETURNING id
+        """,
+        {"email": email, "hash": password_hash, "name": display_name},
+    ).fetchone()
+    return int(one(row)[0])
+
+
 def find_reminder_recipient(conn: Conn, user_id: int) -> ReminderRecipient | None:
     with conn.cursor(row_factory=class_row(ReminderRecipient)) as cur:
         return cur.execute(

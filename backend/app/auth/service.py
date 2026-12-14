@@ -25,7 +25,7 @@ from app.auth.passwords import (
 from app.auth.rate_limits import check_login_limit, check_signup_limit
 from app.auth.schemas import LoginRequest, RegisterRequest
 from app.auth.tokens import new_token, token_hash
-from app.config import get_settings
+from app.config import DEMO_EMAIL, DEMO_PASSWORD, get_settings
 from app.db import one
 from app.email.service import queue_email
 from app.errors import ApiError
@@ -46,6 +46,37 @@ def complete_onboarding(conn: Conn, user: CurrentUser, mode: str) -> CurrentUser
     if onboarded_at is None:
         raise ApiError(409, "already_onboarded", "You've already answered the welcome survey.")
     return replace(user, mode=mode, onboarded_at=onboarded_at)
+
+
+# the shared demo account (app/demo/ fills it with sample data)
+
+DEMO_NAME = "Demo User"
+DEMO_LOCKED = ApiError(
+    403,
+    "demo_account",
+    "This is the shared demo account, so this can't be changed. Create your own account to try it.",
+)
+
+
+def is_demo(user: CurrentUser) -> bool:
+    return user.email == DEMO_EMAIL
+
+
+def refuse_on_demo(user: CurrentUser) -> None:
+    """Everyone shares this account: nobody may lock the others out or change it for them."""
+    if is_demo(user):
+        raise DEMO_LOCKED
+
+
+def save_demo_user(conn: Conn) -> int:
+    """Create the demo account or repair it, and return its id. The password is hashed again only
+    if it no longer matches (hashing is slow on purpose)."""
+    account = repository.find_account(conn, DEMO_EMAIL)
+    if account is not None and verify_password(account.password_hash, DEMO_PASSWORD):
+        password_hash = account.password_hash
+    else:
+        password_hash = hash_password(DEMO_PASSWORD)
+    return repository.save_demo_user(conn, DEMO_EMAIL, DEMO_NAME, password_hash)
 
 
 # reminders (asked by the worker)
@@ -229,6 +260,7 @@ def request_password_reset(conn: Conn, raw_email: str) -> str:
     account = repository.find_account(conn, raw_email.strip().lower())
     if (
         account is not None
+        and account.email != DEMO_EMAIL  # its password is public and fixed
         and account.deletion_requested_at is None
         and repository.emails_last_hour(conn, account.id, "reset_password") < RESET_LINKS_PER_HOUR
     ):
@@ -273,6 +305,7 @@ def check_current_password(conn: Conn, user: CurrentUser, password: str) -> None
 
 def change_password(conn: Conn, user: CurrentUser, current: str, new_password: str) -> None:
     """Signs out every other device; this one stays signed in."""
+    refuse_on_demo(user)
     check_current_password(conn, user, current)
     check_new_password(new_password, user.email)
     repository.replace_password_hash(conn, user.id, hash_password(new_password))
@@ -286,6 +319,7 @@ EMAIL_CHANGE_REQUESTED = "Check the new inbox: we've sent it a link to confirm t
 def request_email_change(conn: Conn, user: CurrentUser, raw_email: str, password: str) -> str:
     """Send a confirmation link to the new address. If another account already uses it, nothing
     is sent but the answer is the same, so this can't be used to find out who has an account."""
+    refuse_on_demo(user)
     check_current_password(conn, user, password)
     new_email = normalize_email(raw_email)
     if new_email == user.email:
@@ -338,6 +372,8 @@ def confirm_email_change(conn: Conn, token: str) -> None:
 
 def update_profile(conn: Conn, user: CurrentUser, changes: dict[str, object]) -> CurrentUser:
     """Name, phone, time zone and the reminder emails switch. Returns the updated user."""
+    if changes:
+        refuse_on_demo(user)
     if "time_zone" in changes:
         changes["time_zone"] = check_time_zone(str(changes["time_zone"]))
     if changes:
@@ -349,16 +385,23 @@ def update_profile(conn: Conn, user: CurrentUser, changes: dict[str, object]) ->
 
 
 def list_sessions(conn: Conn, user: CurrentUser) -> list[SessionInfo]:
-    return repository.list_sessions(conn, user.id)
+    """On the demo account, only this device: the others are other visitors (their address and
+    browser are theirs)."""
+    sessions = repository.list_sessions(conn, user.id)
+    if is_demo(user):
+        return [s for s in sessions if s.id == user.session_id]
+    return sessions
 
 
 def end_other_session(conn: Conn, user: CurrentUser, session_id: int) -> None:
+    refuse_on_demo(user)
     if not repository.delete_user_session(conn, user.id, session_id):
         raise ApiError(404, "not_found", "This session doesn't exist.")
 
 
 def end_all_sessions(conn: Conn, user: CurrentUser) -> None:
     """Every device, this one included."""
+    refuse_on_demo(user)
     repository.delete_all_sessions(conn, user.id)
 
 
@@ -369,6 +412,7 @@ GRACE_PERIOD = timedelta(days=7)
 
 def request_deletion(conn: Conn, user: CurrentUser, password: str) -> datetime:
     """Start the grace period, sign out everywhere and send the notice. Returns the final date."""
+    refuse_on_demo(user)
     check_current_password(conn, user, password)
     requested_at = one(repository.set_deletion_requested(conn, user.id, True))
     repository.delete_all_sessions(conn, user.id)

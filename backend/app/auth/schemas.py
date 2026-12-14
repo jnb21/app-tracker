@@ -6,6 +6,7 @@ from typing import Self
 from pydantic import BaseModel
 
 from app.auth.models import CurrentUser
+from app.config import DEMO_EMAIL
 
 
 class MeResponse(BaseModel):
@@ -20,6 +21,8 @@ class MeResponse(BaseModel):
     onboarded: bool
     # Set during the 7-day grace period: the app shows "restore or sign out" until then.
     deletion_due_at: datetime | None
+    # The shared demo account: Settings shows what it can't change.
+    is_demo: bool
 
     @classmethod
     def of(cls, user: CurrentUser) -> Self:
@@ -35,6 +38,7 @@ class MeResponse(BaseModel):
             email_verified=user.email_verified_at is not None,
             onboarded=user.onboarded_at is not None,
             deletion_due_at=None if requested is None else requested + timedelta(days=7),
+            is_demo=user.email == DEMO_EMAIL,
         )
 
 
