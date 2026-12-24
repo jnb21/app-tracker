@@ -37,8 +37,9 @@ if not test_db_name.endswith("_test"):
 os.environ["APPTRACKER_DATABASE_URL"] = str(test_db_url)
 os.environ["APPTRACKER_ENVIRONMENT"] = "test"
 os.environ["APPTRACKER_PUBLIC_ORIGIN"] = "https://testserver"
-# Tests never call the real Claude API, even if .env has a key: this overrides it.
+# Tests never call Claude or Cloudflare, even if .env has their keys: these override them.
 os.environ["APPTRACKER_ANTHROPIC_API_KEY"] = ""
+os.environ["APPTRACKER_CLOUDFLARE_API_TOKEN"] = ""
 get_settings.cache_clear()
 
 

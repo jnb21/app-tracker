@@ -367,7 +367,7 @@ def pending_since(minutes: int) -> int:
 
 def test_a_lost_import_is_reported_as_failed(client: TestClient, sign_in: SignIn) -> None:
     sign_in()
-    recent, lost = pending_since(2), pending_since(4)
+    recent, lost = pending_since(2), pending_since(6)
 
     assert client.get(f"/api/postings/{recent}").json()["status"] == "pending"
     assert client.get(f"/api/postings/{lost}").json()["status"] == "failed"
@@ -389,7 +389,7 @@ def test_lost_imports_dont_count_towards_the_limit(
 ) -> None:
     sign_in()
     for _ in range(service.MAX_PENDING):
-        pending_since(4)
+        pending_since(6)
 
     assert import_and_wait(client, f"{server}/full")["status"] == "ready"
 

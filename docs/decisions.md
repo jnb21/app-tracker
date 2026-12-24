@@ -211,9 +211,9 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - The RAG can only find what was saved, so complete descriptions come first.
 - An agent can take longer than a request should, so imports run in the background.
 
-**How imports run (phase 1):** in a small thread pool inside the API, not in the email worker, which checks for work only every 5 seconds: too slow for "under 10 seconds" (core job 1). Reading a page never holds a database connection. If the API restarts during an import, it's reported as failed after 3 minutes and the user tries again.
+**How imports run (phase 1):** in a small thread pool inside the API, not in the email worker, which checks for work only every 5 seconds: too slow for "under 10 seconds" (core job 1). Reading a page never holds a database connection. If the API restarts during an import, it's reported as failed after 5 minutes and the user tries again.
 
-**Given up:** the simplicity of autofill without AI, and a fully free feature (AI calls cost money, so they get limits per user and in total). The browser needs more memory than a small server offers, and embeddings probably need a second provider: both are settled in their own phase. This replaces the plan in `hld.md` of a separate agent service that talks only to the API.
+**Given up:** the simplicity of autofill without AI, and a fully free feature (AI calls cost money, so they get limits per user and in total). The browser needs more memory than a small server offers, so it's a hosted one, and embeddings probably need another provider, settled in phase 4. This replaces the plan in `hld.md` of a separate agent service that talks only to the API.
 
 **How the agent works (phase 2):**
 - **It answers with line numbers.** Our code turns the page into numbered lines (the visible text, then the texts inside its scripts' data), and copies the lines the agent chose. The description is the posting's own words, never a rewrite, and long ones stay cheap.
@@ -225,3 +225,9 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - **The loop is our own code**, not the SDK's tool runner: that's where the limits and the token counts are.
 - **An empty page isn't "not a job".** Many sites draw the posting with a script, and our fetcher gets only their name and slogan. The agent reports it as unreadable, and the user is asked to paste the description. The slogan is never filled in as the role.
 - **Without an API key it's off**, and autofill works as in phase 1.
+
+**The browser (phase 3):** Cloudflare Browser Run. We send it the link, and get the page's HTML once its scripts have run.
+- **Why:** app.sovrano.ai sends an empty page and draws the job with a script. Opened in a browser, the same agent read it completely.
+- **Why hosted:** Chromium needs more memory than Render's free plan has, and it would run strangers' code next to our database. Cloudflare already runs our DNS, the free plan gives 10 minutes of browser time a day, and it's one HTTP request, so there's no package to install.
+- **When:** only if we could fetch the page and the agent found it empty. A page that refused us is never retried this way. The browser says it's a bot, and a refusal is final.
+- **What it costs:** another provider sees those links, and the free plan takes one request every 10 seconds. Past a limit, the user is asked to paste the description.

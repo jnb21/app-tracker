@@ -37,6 +37,8 @@ services:
     environment:
       <<: *backend-env
       APPTRACKER_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-} # empty: the posting agent is off
+      APPTRACKER_CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-} # empty: no browser
+      APPTRACKER_CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy

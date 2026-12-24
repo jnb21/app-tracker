@@ -36,6 +36,9 @@ services:
       <<: *backend-env
       # The agent that reads postings. Empty: it's off. Only the API gets it.
       APPTRACKER_ANTHROPIC_API_KEY: ${APPTRACKER_ANTHROPIC_API_KEY:-}
+      # The browser for pages drawn by a script. Empty: it's off.
+      APPTRACKER_CLOUDFLARE_ACCOUNT_ID: ${APPTRACKER_CLOUDFLARE_ACCOUNT_ID:-}
+      APPTRACKER_CLOUDFLARE_API_TOKEN: ${APPTRACKER_CLOUDFLARE_API_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
