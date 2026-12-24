@@ -39,6 +39,8 @@ services:
         sync: false
       - key: APPTRACKER_CLOUDFLARE_API_TOKEN
         sync: false
+      - key: APPTRACKER_CLOUDFLARE_AI_TOKEN # optional: search by meaning in job descriptions
+        sync: false
 
   # The frontend: built files on Render's CDN. /api/* is passed to the API, so the browser sees
   # one site (the session cookie and the Origin check need that).

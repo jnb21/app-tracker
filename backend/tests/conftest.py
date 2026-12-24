@@ -41,6 +41,7 @@ os.environ["APPTRACKER_PUBLIC_ORIGIN"] = "https://testserver"
 # Tests never call Claude or Cloudflare, even if .env has their keys: these override them.
 os.environ["APPTRACKER_ANTHROPIC_API_KEY"] = ""
 os.environ["APPTRACKER_CLOUDFLARE_API_TOKEN"] = ""
+os.environ["APPTRACKER_CLOUDFLARE_AI_TOKEN"] = ""
 get_settings.cache_clear()
 
 
@@ -48,7 +49,7 @@ get_settings.cache_clear()
 DATA_TABLES = (
     "users", "sessions", "auth_tokens", "rate_limit_events", "searches", "applications",
     "stage_changes", "notes", "events", "reminders", "email_outbox",
-    "postings", "key_points",
+    "postings", "key_points", "job_indexes", "job_chunks",
 )  # fmt: skip
 EMPTY_DATA_TABLES = sql.SQL("TRUNCATE {} RESTART IDENTITY CASCADE").format(
     sql.SQL(", ").join(map(sql.Identifier, DATA_TABLES))

@@ -13,6 +13,7 @@ import { STAGES } from '../lib/stages'
 import { AddApplicationDialog } from './AddApplicationDialog'
 import { ApplicationList } from './ApplicationList'
 import { Attention } from './Attention'
+import { DescriptionSearch } from './DescriptionSearch'
 import { DetailPanel } from './DetailPanel'
 import { Pipeline } from './Pipeline'
 import { SearchHeader } from './SearchHeader'
@@ -129,6 +130,14 @@ export function SearchPage() {
           onSort={(value) => update({ sort: value === 'applied' ? null : value })}
           onAdd={() => setAdding(true)}
         />
+        {q.trim().length >= 2 && (
+          <DescriptionSearch
+            key={`${searchId} ${q.trim()}`}
+            searchId={searchId}
+            q={q.trim()}
+            onOpen={(id) => update({ app: String(id) })}
+          />
+        )}
         {listError ? (
           <ErrorState message={listError} retry={() => update({})} />
         ) : rows === null ? (

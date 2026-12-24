@@ -9,6 +9,9 @@ x-backend-env: &backend-env
   APPTRACKER_PUBLIC_ORIGIN: http://localhost:8090 # must match the address in the browser
   APPTRACKER_EMAIL_SENDER: console
   APPTRACKER_DEMO_ACCOUNT: "true" # "Try the demo account" (app/demo/)
+  # Search by meaning in job descriptions: the worker indexes, the API searches. Empty: it's off.
+  APPTRACKER_CLOUDFLARE_ACCOUNT_ID: ${APPTRACKER_CLOUDFLARE_ACCOUNT_ID:-}
+  APPTRACKER_CLOUDFLARE_AI_TOKEN: ${APPTRACKER_CLOUDFLARE_AI_TOKEN:-}
 
 services:
   db:
@@ -37,7 +40,6 @@ services:
       # The agent that reads postings. Empty: it's off. Only the API gets it.
       APPTRACKER_ANTHROPIC_API_KEY: ${APPTRACKER_ANTHROPIC_API_KEY:-}
       # The browser for pages drawn by a script. Empty: it's off.
-      APPTRACKER_CLOUDFLARE_ACCOUNT_ID: ${APPTRACKER_CLOUDFLARE_ACCOUNT_ID:-}
       APPTRACKER_CLOUDFLARE_API_TOKEN: ${APPTRACKER_CLOUDFLARE_API_TOKEN:-}
     depends_on:
       db:

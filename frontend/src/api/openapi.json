@@ -1403,6 +1403,66 @@
         }
       }
     },
+    "/api/job-descriptions/search": {
+      "get": {
+        "summary": "Search Job Descriptions",
+        "description": "The user's applications whose description best matches q, by meaning and by exact words.\nThese are the best matches, not all of them: don't count with this.",
+        "operationId": "search_job_descriptions_api_job_descriptions_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 300,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "search_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/applications/{application_id}/notes": {
       "get": {
         "summary": "List Notes",
@@ -2694,6 +2754,63 @@
           "url"
         ],
         "title": "ImportRequest"
+      },
+      "JobMatch": {
+        "properties": {
+          "application_id": {
+            "type": "integer",
+            "title": "Application Id"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "passages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Passages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "company",
+          "role",
+          "stage",
+          "passages"
+        ],
+        "title": "JobMatch"
+      },
+      "JobSearchResponse": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/JobMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          },
+          "by_meaning": {
+            "type": "boolean",
+            "title": "By Meaning"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matches",
+          "by_meaning"
+        ],
+        "title": "JobSearchResponse"
       },
       "KeyPointsResponse": {
         "properties": {

@@ -63,12 +63,13 @@ backend/app/
 ├── main.py            ✅ app, lifespan (migrate, then open the pool), app-wide check_origin, routers
 ├── config.py          ✅ settings from environment variables, checked at startup
 ├── db.py              ✅ connection pool, get_db (one transaction per request), one()
+├── embeddings.py      ✅ turns texts into vectors with Cloudflare Workers AI
 ├── claude.py          ✅ the Claude client, or none without a key
 ├── text.py            ✅ comparing texts, to check quotes
 ├── keep_awake.py      ✅ calls the API's own address so a free host doesn't put it to sleep
 ├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
 ├── migrate.py         ✅ migration runner (checksums, advisory lock)
-├── migrations/        ✅ 001–015
+├── migrations/        ✅ 001–016
 ├── auth/              ✅ accounts and sessions
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + passwords.py     helper: Argon2id, the rules for new passwords
@@ -89,6 +90,9 @@ backend/app/
 ├── demo/              the shared demo account: created or repaired at startup, sample data refilled
 │   ├── service.py  repository.py  __main__.py (`python -m app.demo` resets it)
 │   ├── + sample.py        helper: the sample companies, roles, notes and stage weights
+├── jobsearch/         searching job descriptions by meaning (decision 15)
+│   ├── routes.py  schemas.py  service.py  repository.py  models.py
+│   └── + chunks.py        helper: splits a description into passages
 ├── keypoints/         the key points of a job description (decision 14)
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + reader.py        helper: Claude quotes the description, and the quotes are checked
@@ -143,6 +147,7 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`, `limit`) | ✅ |
 | GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | ✅ |
 | POST | `/applications/{id}/key-points` | The key points of its job description. The first call starts finding them; call again while `pending` | ✅ |
+| GET | `/job-descriptions/search?q=…&search_id=…` | The closest job descriptions, by meaning and exact words, with their best passages. The best ones, not all of them | ✅ |
 | POST | `/applications/{id}/restore` | Undo a delete | ✅ |
 | POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | ✅ |
 | POST | `/applications/{id}/stage/undo` | Undo the last move, within 10 minutes of it | ✅ |
@@ -388,3 +393,4 @@ All read by `config.py` with the `APPTRACKER_` prefix.
 | `APPTRACKER_ANTHROPIC_API_KEY` | The agent that reads postings. Optional: without it, the agent is off | ✅ |
 | `APPTRACKER_AGENT_MODEL` | The agent's Claude model (`claude-haiku-5-5`) | ✅ |
 | `APPTRACKER_CLOUDFLARE_ACCOUNT_ID`, `APPTRACKER_CLOUDFLARE_API_TOKEN` | The browser for pages drawn by a script. Optional, and only used with the agent | ✅ |
+| `APPTRACKER_CLOUDFLARE_AI_TOKEN` | Search by meaning in job descriptions, used by the API and the worker. Optional: without it, exact words only | ✅ |

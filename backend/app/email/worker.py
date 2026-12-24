@@ -22,7 +22,9 @@ from app.config import Settings, get_settings
 from app.email import service as email_service
 from app.email.senders import ConsoleSender, ResendSender, Sender, SesSender
 from app.email.service import send_due_email
+from app.embeddings import Embedder, EmbeddingError, embedder_from
 from app.events import service as events_service
+from app.jobsearch import service as job_search_service
 from app.keypoints import service as key_points_service
 from app.postings import service as postings_service
 
@@ -30,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 5
 HOUSEKEEPING_SECONDS = 60 * 60
+INDEXING_PAUSE = 5 * 60  # after a failure, e.g. today's free allowance is used up
 
 # Each feature deletes what it no longer needs (data-model.md, "Housekeeping"). Purging deleted
 # accounts is added with that feature (step 9).
@@ -50,15 +53,42 @@ def housekeeping(conn: Connection[TupleRow]) -> None:
         logger.info("Housekeeping deleted %s", ", ".join(f"{n} {t}" for t, n in deleted.items()))
 
 
-def run(conninfo: str, sender: Sender, stop: threading.Event) -> None:
-    """Queue every due reminder and send every due email, then wait POLL_SECONDS, until `stop`
-    is set. Housekeeping runs at
-    the start and then every HOUSEKEEPING_SECONDS.
+class Indexing:
+    """Makes new and changed job descriptions searchable, a little at a time: an email never waits
+    for more than one call to Cloudflare."""
 
-    If the database goes away, wait and reconnect. Any other error is a bug and ends the process,
-    so it's visible (compose restarts it).
-    """
+    def __init__(self, embedder: Embedder | None) -> None:
+        self.embedder = embedder
+        self.paused_until = 0.0
+
+    def step(self, conn: Connection[TupleRow]) -> bool:
+        """False when there's nothing left to do for now."""
+        if time.monotonic() < self.paused_until:
+            return False
+        try:
+            if job_search_service.index_changed(conn):
+                return True
+            return self.embedder is not None and job_search_service.embed_waiting(
+                conn, self.embedder
+            )
+        except EmbeddingError as e:
+            logger.warning("Indexing paused for %s s: %s", INDEXING_PAUSE, e)
+        except psycopg.OperationalError:
+            raise  # the loop reconnects
+        except Exception:
+            logger.exception("Indexing paused for %s s", INDEXING_PAUSE)  # emails must go on
+        self.paused_until = time.monotonic() + INDEXING_PAUSE
+        return False
+
+
+def run(
+    conninfo: str, sender: Sender, stop: threading.Event, embedder: Embedder | None = None
+) -> None:
+    """Queue every due reminder, send every due email and index job descriptions, then wait
+    POLL_SECONDS, until `stop` is set. Housekeeping runs at the start and then every
+    HOUSEKEEPING_SECONDS."""
     next_housekeeping = time.monotonic()
+    indexing = Indexing(embedder)
     while not stop.is_set():
         try:
             with psycopg.connect(conninfo, autocommit=True) as conn:
@@ -75,6 +105,8 @@ def run(conninfo: str, sender: Sender, stop: threading.Event) -> None:
                         pass
                     while not stop.is_set() and send_due_email(conn, sender):
                         pass
+                    if not stop.is_set() and indexing.step(conn):
+                        continue  # more to do: emails first, then the next step
                     stop.wait(POLL_SECONDS)
         except psycopg.OperationalError as e:
             logger.error("Database unavailable, retrying in %s s: %s", POLL_SECONDS, e)
@@ -102,16 +134,16 @@ class BackgroundWorker:
     """The worker loop in a thread of the API process. If the loop ever stops on an error, `alive`
     turns false and /api/health answers 503, so the host restarts the API (and the worker)."""
 
-    def __init__(self, conninfo: str, sender: Sender) -> None:
+    def __init__(self, conninfo: str, sender: Sender, embedder: Embedder | None = None) -> None:
         self.stop_event = threading.Event()
         self.thread = threading.Thread(
-            target=self._run, args=(conninfo, sender), name="worker", daemon=True
+            target=self._run, args=(conninfo, sender, embedder), name="worker", daemon=True
         )
 
-    def _run(self, conninfo: str, sender: Sender) -> None:
+    def _run(self, conninfo: str, sender: Sender, embedder: Embedder | None) -> None:
         logger.info("Worker started inside the API")
         try:
-            run(conninfo, sender, self.stop_event)
+            run(conninfo, sender, self.stop_event, embedder)
         except Exception:
             logger.exception("The worker stopped on an error")
 
@@ -138,7 +170,7 @@ def main() -> None:
         signal.signal(signum, lambda *_: stop.set())
 
     logger.info("Worker started (sender: %s)", settings.email_sender)
-    run(str(settings.database_url), sender_from(settings), stop)
+    run(str(settings.database_url), sender_from(settings), stop, embedder_from(settings))
     logger.info("Worker stopped")
 
 

@@ -45,6 +45,7 @@ Nothing else to do: the API creates the tables the first time it starts (`app/mi
    - `APPTRACKER_RESEND_API_KEY`: Resend → **API Keys → Create**, permission *Sending access*, domain `apptracker.fyi`. Copy it straight into Render; Resend shows it only once.
    - `APPTRACKER_ANTHROPIC_API_KEY` (optional): platform.claude.com → **API keys**, with a monthly spend limit. Without it, the agent that reads postings is off. Render doesn't ask for a variable added after the first deploy: add it by hand in `apptracker-api` → **Environment**.
    - `APPTRACKER_CLOUDFLARE_ACCOUNT_ID` and `APPTRACKER_CLOUDFLARE_API_TOKEN` (optional): the browser for pages drawn by a script. Cloudflare → **Create token** with only *Browser Run - Edit*. Without them, those pages can't be read. Added by hand, like the key above.
+   - `APPTRACKER_CLOUDFLARE_AI_TOKEN` (optional): search by meaning in job descriptions. Another Cloudflare token of the same account, with only *Workers AI - Read* and *Workers AI - Edit*. Without it, the search uses exact words. Added by hand too.
 3. **Apply.** The API builds from `backend/Dockerfile`, the frontend with `npm ci && npm run build`.
 4. Check the API's address on its page. If it isn't `https://apptracker-api.onrender.com` (Render adds a suffix when a name is taken), change the `/api/*` rewrite in `render.yaml` to the real one, in a PR.
 5. Open `https://<the API's address>/api/health`: it should answer `{"status":"ok","database":"ok","worker":"ok"}`. The API's **Logs** show the migrations applied and "Worker started inside the API".

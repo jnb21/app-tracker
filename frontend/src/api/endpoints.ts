@@ -91,6 +91,12 @@ export const applications = {
   get: (id: number) => request<Application>('GET', `/applications/${id}`),
   /** Starts finding them the first time; ask again while they're pending. */
   keyPoints: (id: number) => request<KeyPoints>('POST', `/applications/${id}/key-points`),
+  /** The closest job descriptions by meaning: the best ones, not all of them. */
+  searchDescriptions: (searchId: number, q: string) =>
+    request<S['JobSearchResponse']>(
+      'GET',
+      `/job-descriptions/search?${new URLSearchParams({ q, search_id: String(searchId) })}`,
+    ),
   update: (id: number, body: ApplicationChanges) =>
     request<Application>('PATCH', `/applications/${id}`, body),
   remove: (id: number) => request<void>('DELETE', `/applications/${id}`),
