@@ -370,9 +370,9 @@ All read by `config.py` with the `APPTRACKER_` prefix.
 | `APPTRACKER_ENVIRONMENT` | `development`, `test` or `production` | ✅ |
 | `APPTRACKER_DATABASE_URL` | Postgres. Required | ✅ |
 | `APPTRACKER_PUBLIC_ORIGIN` | The site's address, for the Origin check and email links | ✅ |
+| `APPTRACKER_KEEP_AWAKE_URL` | The API's public health address, called every 10 minutes on a free host. Optional | ✅ |
 | `APPTRACKER_TEST_DATABASE_URL` | Tests only. Must name a `*_test` database | ✅ |
 | `APPTRACKER_EMAIL_SENDER` | `console` or `ses` | worker |
 | `APPTRACKER_EMAIL_FROM`, `AWS_REGION` | SES | worker |
 | `APPTRACKER_ANTHROPIC_API_KEY` | The agent that reads postings. Optional: without it, the agent is off | ✅ |
 | `APPTRACKER_AGENT_MODEL` | The agent's Claude model (`claude-haiku-5-5`) | ✅ |
-| `APPTRACKER_KEEP_AWAKE_URL` | The API's public health address, called every 10 minutes on a free host. Optional | ✅ |

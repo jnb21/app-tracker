@@ -30,7 +30,8 @@ from app.searches.routes import router as searches_router
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Runs once at startup (migrate, maybe the demo account, open the pool, start the
-    posting importer, maybe start the worker and the keep-awake calls) and once at shutdown (stop them)."""
+    posting importer, maybe start the worker and the keep-awake calls) and once at shutdown (stop
+    them)."""
     settings = get_settings()
     database_url = str(settings.database_url)
     migrate(database_url)  # refuses to start if a migration fails or was edited
