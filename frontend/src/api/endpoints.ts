@@ -8,6 +8,7 @@ type S = components['schemas']
 export type Me = S['MeResponse']
 export type Search = S['SearchResponse']
 export type Application = S['ApplicationResponse']
+export type KeyPoints = Required<S['KeyPointsResponse']>
 export type ApplicationRow = S['ApplicationSummaryResponse']
 export type ApplicationPage = S['ApplicationPage']
 export type Summary = S['SummaryResponse']
@@ -88,6 +89,8 @@ export const applications = {
   create: (searchId: number, body: NewApplication) =>
     request<Application>('POST', `/searches/${searchId}/applications`, body),
   get: (id: number) => request<Application>('GET', `/applications/${id}`),
+  /** Starts finding them the first time; ask again while they're pending. */
+  keyPoints: (id: number) => request<KeyPoints>('POST', `/applications/${id}/key-points`),
   update: (id: number, body: ApplicationChanges) =>
     request<Application>('PATCH', `/applications/${id}`, body),
   remove: (id: number) => request<void>('DELETE', `/applications/${id}`),

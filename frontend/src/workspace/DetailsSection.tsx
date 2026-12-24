@@ -3,6 +3,7 @@ import { ApiError, messageOf } from '../api/client'
 import { applications, type Application, type ApplicationChanges } from '../api/endpoints'
 import { Field, fieldErrors } from '../components/Field'
 import { formatDay } from '../lib/dates'
+import { JobDescription } from './JobDescription'
 import { useWorkspace } from './workspace'
 
 const WORK_MODES = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' } as const
@@ -76,9 +77,7 @@ export function DetailsSection({ application }: { application: Application }) {
           <dt>Applied</dt>
           <dd>{formatDay(application.applied_on, true)}</dd>
         </dl>
-        {application.job_description && (
-          <div className="description">{application.job_description}</div>
-        )}
+        <JobDescription key={application.id} application={application} />
       </section>
     )
   }

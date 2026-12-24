@@ -63,10 +63,12 @@ backend/app/
 ├── main.py            ✅ app, lifespan (migrate, then open the pool), app-wide check_origin, routers
 ├── config.py          ✅ settings from environment variables, checked at startup
 ├── db.py              ✅ connection pool, get_db (one transaction per request), one()
+├── claude.py          ✅ the Claude client, or none without a key
+├── text.py            ✅ comparing texts, to check quotes
 ├── keep_awake.py      ✅ calls the API's own address so a free host doesn't put it to sleep
 ├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
 ├── migrate.py         ✅ migration runner (checksums, advisory lock)
-├── migrations/        ✅ 001–014
+├── migrations/        ✅ 001–015
 ├── auth/              ✅ accounts and sessions
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + passwords.py     helper: Argon2id, the rules for new passwords
@@ -87,6 +89,10 @@ backend/app/
 ├── demo/              the shared demo account: created or repaired at startup, sample data refilled
 │   ├── service.py  repository.py  __main__.py (`python -m app.demo` resets it)
 │   ├── + sample.py        helper: the sample companies, roles, notes and stage weights
+├── keypoints/         the key points of a job description (decision 14)
+│   ├── routes.py  schemas.py  service.py  repository.py  models.py
+│   ├── + reader.py        helper: Claude quotes the description, and the quotes are checked
+│   └── + runner.py        helper: runs the reader in background threads
 └── postings/          importing a posting link to fill the form (autofill, decision 13)
     ├── routes.py  schemas.py  service.py  repository.py  models.py
     ├── + importer.py      helper: reads pages in background threads, then stores the result
@@ -136,6 +142,7 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | POST | `/searches/{id}/applications` | Create (with the duplicate warning) and the first history row | ✅ |
 | GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`, `limit`) | ✅ |
 | GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | ✅ |
+| POST | `/applications/{id}/key-points` | The key points of its job description. The first call starts finding them; call again while `pending` | ✅ |
 | POST | `/applications/{id}/restore` | Undo a delete | ✅ |
 | POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | ✅ |
 | POST | `/applications/{id}/stage/undo` | Undo the last move, within 10 minutes of it | ✅ |
