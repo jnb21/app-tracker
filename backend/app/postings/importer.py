@@ -69,12 +69,13 @@ class Importer:
         reading = self.agent.read(url, html)
         with self.pool.connection() as conn:
             service.record_usage(conn, posting_id, reading.input_tokens, reading.output_tokens)
-        if reading.posting is not None:
+        if reading.outcome == "posting" and reading.posting is not None:
             return service.combine(found, reading.posting)
         # The page's own JobPosting is better evidence than the agent's opinion.
-        if reading.is_posting is False and found.source != "job_posting":
-            return None
-        return found
+        if found.source == "job_posting" or reading.outcome == "unfinished":
+            return found
+        # Not found's tags: on an empty page they hold the site's slogan, not the job.
+        return reading.posting
 
     def fail(self, posting_id: int, failure: Failure) -> None:
         with self.pool.connection() as conn:

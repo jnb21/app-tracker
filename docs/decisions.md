@@ -223,4 +223,5 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - **Limits:** 3 pages, 5 answers and about a minute per run; 30 runs a day per user (10 for the demo account, whose password is public) and 1,000 per 30 days for everyone. Past a limit, or if Claude fails, the import falls back to the page's own data.
 - **The model is Claude Haiku 5.5**, the cheapest, made for extraction. `APPTRACKER_AGENT_MODEL` changes it. Phase 3 checks if it's good enough.
 - **The loop is our own code**, not the SDK's tool runner: that's where the limits and the token counts are.
+- **An empty page isn't "not a job".** Many sites draw the posting with a script, and our fetcher gets only their name and slogan. The agent reports it as unreadable, and the user is asked to paste the description. The slogan is never filled in as the role.
 - **Without an API key it's off**, and autofill works as in phase 1.

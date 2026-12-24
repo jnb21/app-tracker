@@ -44,8 +44,9 @@ Page types:
 - job_posting: one job, with its details
 - closed_posting: one job that no longer accepts applications
 - job_list: several jobs, or search results
-- unreadable: a login, a block, an error, or a page without its content
-- other: anything else
+- unreadable: a login, a block, an error, or a page without its content. Many sites draw the job \
+with a script, so all you get is the site's name and slogan: that is unreadable, not other
+- other: a page with its content, but that isn't about a job
 
 Fields:
 - company, role, location: exactly as written on the page, without extra words such as the site's \
@@ -101,9 +102,10 @@ ANSWER_FORMAT: JSONOutputFormatParam = {
 
 @dataclass
 class Reading:
-    """The result of a run. posting is null if the agent couldn't find one."""
+    """The result of a run. posting is set when the outcome is "posting", and when it's
+    "unreadable": it then holds the little the page did say, such as a role in its title."""
 
-    is_posting: bool | None = None  # null: the run didn't finish, or the page was unreadable
+    outcome: Literal["posting", "not_a_posting", "unreadable", "unfinished"] = "unfinished"
     posting: ExtractedPosting | None = None
     input_tokens: int = 0
     output_tokens: int = 0
@@ -148,7 +150,7 @@ class PostingAgent:
 
     def read(self, url: str, html: str) -> Reading:
         """Find the posting behind `url`, whose page was already fetched. Never raises for a
-        problem with Claude or a page: the result just has no posting."""
+        problem with Claude or a page: the outcome says so."""
 
         def fetch(address: str) -> str:
             return html if address == url else fetcher.fetch(address)
@@ -160,11 +162,13 @@ class PostingAgent:
             # Only the kind of error: a validation error would quote the page.
             logger.warning("The posting agent stopped: %s", type(e).__name__)
             return reading
-        if answer is None or answer.page_type == "unreadable":
+        if answer is None:
             return reading
-        reading.is_posting = answer.page_type in ("job_posting", "closed_posting")
-        if reading.is_posting:
-            reading.posting = check(answer, pages.lines)
+        if answer.page_type in ("job_list", "other"):
+            reading.outcome = "not_a_posting"
+            return reading
+        reading.outcome = "unreadable" if answer.page_type == "unreadable" else "posting"
+        reading.posting = check(answer, pages.lines)
         return reading
 
     def _run(self, url: str, pages: _Pages, reading: Reading) -> Answer | None:

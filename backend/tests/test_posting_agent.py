@@ -205,7 +205,7 @@ def test_a_posting_hidden_in_a_script_is_read() -> None:
         job_description="Job summary\nHelp us test robots.\n\n"
         "Minimum qualifications\nPython and SQL\nCuriosity",
     )
-    assert (reading.is_posting, reading.input_tokens, reading.output_tokens) == (True, 200, 20)
+    assert (reading.outcome, reading.input_tokens, reading.output_tokens) == ("posting", 200, 20)
     assert f"{first}|jobSummary: Help us test robots." in claude.last_result()["content"]
 
 
@@ -270,7 +270,7 @@ def test_the_number_of_pages_is_limited(monkeypatch: pytest.MonkeyPatch) -> None
 def test_a_run_that_goes_wrong_gives_no_posting_but_counts(ending: Any) -> None:
     reading = agent_with(FakeClaude(opens(URL), ending)).read(URL, SCRIPT_PAGE)
 
-    assert (reading.posting, reading.is_posting) == (None, None)
+    assert (reading.posting, reading.outcome) == (None, "unfinished")
     assert reading.input_tokens >= 100
 
 
@@ -370,12 +370,24 @@ def test_a_page_that_isnt_a_posting_is_reported(
     assert (posting["status"], posting["failure"]) == ("failed", "not_a_posting")
 
 
-@pytest.mark.parametrize("ending", [says(page_type="unreadable"), ([], "refusal")])
-def test_without_an_answer_the_pages_data_is_used(
-    client: TestClient, sign_in: SignIn, use_agent: Callable[..., FakeClaude], ending: Any
+def test_an_empty_shell_doesnt_fill_in_the_sites_slogan(
+    client: TestClient, sign_in: SignIn, use_agent: Callable[..., FakeClaude]
 ) -> None:
     sign_in()
-    use_agent("<title>Tester</title>", opens(URL), ending)
+    shell = "<title>Acme - Work that matters</title><script src='/app.js'></script>"
+    use_agent(shell, opens(URL), says(page_type="unreadable", company="Acme"))
+
+    posting = import_and_wait(client, URL)
+
+    assert (posting["status"], posting["company"], posting["role"]) == ("ready", "Acme", None)
+    assert posting["description_quality"] == "missing"
+
+
+def test_without_an_answer_the_pages_data_is_used(
+    client: TestClient, sign_in: SignIn, use_agent: Callable[..., FakeClaude]
+) -> None:
+    sign_in()
+    use_agent("<title>Tester</title>", opens(URL), ([], "refusal"))
 
     posting = import_and_wait(client, URL)
 
