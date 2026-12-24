@@ -635,6 +635,35 @@ CREATE INDEX job_chunks_to_do  ON job_chunks (id) WHERE embedding IS NULL;
 - **`words`:** for exact words. The English setting ignores endings ("program" finds "programs").
 - **`embedding`:** null until Cloudflare has answered.
 
+## 15. chat_questions
+
+**What it's for:** questions to the chatbot and their answers (decision 17). Also counted for the limits.
+
+```sql
+CREATE TABLE chat_questions (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id         bigint      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    conversation_id uuid        NOT NULL,
+    question        text        NOT NULL CHECK (length(question) BETWEEN 1 AND 1000),
+    status          text        NOT NULL DEFAULT 'pending'
+                                CHECK (status IN ('pending', 'ready', 'failed')),
+    answer          text,
+    application_ids bigint[]    NOT NULL DEFAULT '{}',
+    input_tokens    integer     CHECK (input_tokens >= 0),
+    output_tokens   integer     CHECK (output_tokens >= 0),
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    CHECK ((status = 'ready') = (answer IS NOT NULL))
+);
+
+CREATE INDEX chat_questions_user         ON chat_questions (user_id, created_at);
+CREATE INDEX chat_questions_conversation ON chat_questions (conversation_id, id);
+CREATE INDEX chat_questions_created      ON chat_questions (created_at);
+```
+
+**Column notes:**
+- **`conversation_id`:** made by the page, random. On the shared demo account, it keeps one visitor from reading another's conversation by guessing.
+- **`application_ids`:** the applications the answer is about. No foreign key: a deleted one is simply no longer shown. The answer's text can still name it until the question is deleted.
+
 ## Housekeeping (worker, hourly)
 
 | Table | Deletes |
@@ -648,3 +677,4 @@ CREATE INDEX job_chunks_to_do  ON job_chunks (id) WHERE embedding IS NULL;
 | `postings` | Imports older than 30 days |
 | `key_points` | Those of a description that has changed, after 30 days |
 | `key_point_runs` | Rows older than 30 days |
+| `chat_questions` | Rows older than 30 days |

@@ -12,6 +12,9 @@ from pydantic import BaseModel
 from app.applications.routes import router as applications_router
 from app.auth.dependencies import check_origin
 from app.auth.routes import router as auth_router
+from app.chat.assistant import Assistant
+from app.chat.routes import router as chat_router
+from app.chat.runner import ChatRunner
 from app.claude import client_from
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
@@ -51,6 +54,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.pool, KeyPointsReader(claude, settings.agent_model) if claude else None
     )
     app.state.embedder = embedder_from(settings)
+    app.state.chat = ChatRunner(
+        app.state.pool,
+        Assistant(claude, settings.agent_model) if claude else None,
+        app.state.embedder,
+    )
     app.state.worker = None
     if settings.worker_in_api:
         app.state.worker = BackgroundWorker(database_url, sender_from(settings), app.state.embedder)
@@ -65,8 +73,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             keep_awake.stop()
         if app.state.worker:
             app.state.worker.stop()
-        app.state.importer.stop()  # both before the pool: they still have results to store
+        app.state.importer.stop()  # these before the pool: they still have results to store
         app.state.key_points.stop()
+        app.state.chat.stop()
         app.state.pool.close()
 
 
@@ -79,6 +88,7 @@ app.include_router(profile_router)
 app.include_router(applications_router)
 app.include_router(key_points_router)
 app.include_router(job_search_router)
+app.include_router(chat_router)
 app.include_router(notes_router)
 app.include_router(postings_router)
 app.include_router(events_router)

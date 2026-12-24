@@ -101,7 +101,8 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | 🔄 | Phase 3: the browser for pages drawn by a script; test 10–15 real links, then add search if it helps |
 | 🔄 | Key points of a description, with the full text behind a button (decision 14) |
 | 🔄 | Phase 4: RAG, embeddings and semantic search over the descriptions (decision 15) |
-| | Phase 5: the read-only chatbot |
+| 🔄 | Phase 5: the read-only chatbot (decision 17) |
+| | One budget for all AI costs: per user per day, and in total per month |
 
 ## Later (purpose §4)
 

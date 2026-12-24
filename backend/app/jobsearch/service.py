@@ -72,13 +72,20 @@ def search(
     conn: Conn, user: CurrentUser, text: str, search_id: int | None, embedder: Embedder | None
 ) -> Found:
     """The passages that best answer `text`, among this user's applications only."""
-    vector = None
-    if embedder is not None:
-        try:
-            [vector] = embedder.embed([text], timeout=QUESTION_TIMEOUT)
-        except EmbeddingError as e:
-            logger.warning("Searching by exact words only: %s", e)
+    vector = vector_of(text, embedder)
     return Found(best(conn, user.id, search_id, text, vector), by_meaning=vector is not None)
+
+
+def vector_of(text: str, embedder: Embedder | None) -> list[float] | None:
+    """Null when meaning isn't available: `best` then uses exact words only."""
+    if embedder is None:
+        return None
+    try:
+        [vector] = embedder.embed([text], timeout=QUESTION_TIMEOUT)
+    except EmbeddingError as e:
+        logger.warning("Searching by exact words only: %s", e)
+        return None
+    return vector
 
 
 def best(

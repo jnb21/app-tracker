@@ -1422,6 +1422,90 @@
         }
       }
     },
+    "/api/chat/questions": {
+      "post": {
+        "summary": "Ask",
+        "description": "Ask about one's own applications. The answer comes later, in the conversation.",
+        "operationId": "ask_api_chat_questions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/conversations/{conversation_id}": {
+      "get": {
+        "summary": "Get Conversation",
+        "description": "Its questions, oldest first. Call again while the last one is pending.",
+        "operationId": "get_conversation_api_chat_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionResponse"
+                  },
+                  "title": "Response Get Conversation Api Chat Conversations  Conversation Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/applications/{application_id}/notes": {
       "get": {
         "summary": "List Notes",
@@ -2179,6 +2263,27 @@
         ],
         "title": "ApplicationSummaryResponse",
         "description": "A row of the list: everything but the job description."
+      },
+      "AskRequest": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Conversation Id"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "question"
+        ],
+        "title": "AskRequest"
       },
       "BulkRequest": {
         "properties": {
@@ -3244,6 +3349,54 @@
         "title": "PostingResponse",
         "description": "An import. While it's pending, ask again; once ready, any field can still be null: the\nform shows what was found and the user fills in the rest."
       },
+      "QuestionResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceResponse"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "status",
+          "answer",
+          "sources"
+        ],
+        "title": "QuestionResponse"
+      },
       "RegisterRequest": {
         "properties": {
           "email": {
@@ -3420,6 +3573,34 @@
           "ip"
         ],
         "title": "SessionResponse"
+      },
+      "SourceResponse": {
+        "properties": {
+          "application_id": {
+            "type": "integer",
+            "title": "Application Id"
+          },
+          "search_id": {
+            "type": "integer",
+            "title": "Search Id"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "search_id",
+          "company",
+          "role"
+        ],
+        "title": "SourceResponse"
       },
       "StageChangeResponse": {
         "properties": {

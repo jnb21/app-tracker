@@ -18,6 +18,7 @@ from psycopg.rows import TupleRow
 
 from app.applications import service as applications_service
 from app.auth import service as auth_service
+from app.chat import service as chat_service
 from app.config import Settings, get_settings
 from app.email import service as email_service
 from app.email.senders import ConsoleSender, ResendSender, Sender, SesSender
@@ -42,6 +43,7 @@ CLEANUPS: tuple[Callable[[Connection[TupleRow]], dict[str, int]], ...] = (
     email_service.delete_expired,
     postings_service.delete_expired,
     key_points_service.delete_expired,
+    chat_service.delete_expired,
 )
 
 

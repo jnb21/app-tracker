@@ -69,7 +69,7 @@ backend/app/
 ├── keep_awake.py      ✅ calls the API's own address so a free host doesn't put it to sleep
 ├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
 ├── migrate.py         ✅ migration runner (checksums, advisory lock)
-├── migrations/        ✅ 001–017
+├── migrations/        ✅ 001–018
 ├── auth/              ✅ accounts and sessions
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + passwords.py     helper: Argon2id, the rules for new passwords
@@ -93,6 +93,11 @@ backend/app/
 ├── jobsearch/         searching job descriptions by meaning (decision 15)
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   └── + chunks.py        helper: splits a description into passages
+├── chat/              questions about one's own applications (decision 17)
+│   ├── routes.py  schemas.py  service.py  repository.py  models.py
+│   ├── + lookups.py       helper: what Claude may look up, always read-only and for one user
+│   ├── + assistant.py     helper: Claude looks things up, then answers
+│   └── + runner.py        helper: answers in background threads
 ├── keypoints/         the key points of a job description (decision 14)
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + reader.py        helper: Claude quotes the description, and the quotes are checked
@@ -148,6 +153,8 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (for good; the page confirms first) | ✅ |
 | POST | `/applications/{id}/key-points` | The key points of its job description. The first call starts finding them; call again while `pending` | ✅ |
 | GET | `/job-descriptions/search?q=…&search_id=…` | The closest job descriptions, by meaning and exact words, with their best passages. The best ones, not all of them | ✅ |
+| POST | `/chat/questions` | Ask about one's own applications. 202: the answer comes in the conversation | ✅ |
+| GET | `/chat/conversations/{id}` | Its questions and answers. Call again while the last one is `pending` | ✅ |
 | POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | ✅ |
 | POST | `/applications/{id}/stage/undo` | Undo the last move, within 10 minutes of it | ✅ |
 | POST | `/applications/bulk` | Change the stage of, or delete, several at once | ✅ |
@@ -344,7 +351,7 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | --- | --- | --- |
 | Queue reminders | every ~5 s | Due `pending` reminders → outbox emails (§3) |
 | Send emails | every ~5 s | Due `pending` outbox rows → SES, with retries |
-| Housekeeping | hourly | The deletions listed in data-model.md: expired sessions and tokens, old rate-limit rows, applications left in the trash of an earlier version, accounts 7 days after a deletion request, old outbox rows, imports after 30 days |
+| Housekeeping | hourly | The deletions listed in data-model.md: expired sessions and tokens, old rate-limit rows, applications left in the trash of an earlier version, accounts 7 days after a deletion request, old outbox rows, imports and chat questions after 30 days |
 | Follow-ups | daily (later) | Full-time searches: "no response in 30 days" emails |
 
 ## 6. Error codes
@@ -372,8 +379,9 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
 | 422 | `date_in_future` | An applied date or a move dated after the user's today |
 | 422 | `same_email` | Changing the email to the one already in use |
-| 429 | `rate_limited` | Too many attempts, or 5 posting links still being read (with `Retry-After`) |
+| 429 | `rate_limited` | Too many attempts, 5 posting links still being read, or a limit of the chat (with `Retry-After`) |
 | 500 | `internal_error` | A bug. Details are only in the server log |
+| 503 | `chat_unavailable` | There is no Claude API key, so questions can't be answered |
 | 503 | `database_unavailable` | The database can't be reached |
 
 ## 7. Settings
@@ -389,7 +397,7 @@ All read by `config.py` with the `APPTRACKER_` prefix.
 | `APPTRACKER_TEST_DATABASE_URL` | Tests only. Must name a `*_test` database | ✅ |
 | `APPTRACKER_EMAIL_SENDER` | `console` or `ses` | worker |
 | `APPTRACKER_EMAIL_FROM`, `AWS_REGION` | SES | worker |
-| `APPTRACKER_ANTHROPIC_API_KEY` | The agent that reads postings. Optional: without it, the agent is off | ✅ |
-| `APPTRACKER_AGENT_MODEL` | The agent's Claude model (`claude-haiku-5-5`) | ✅ |
+| `APPTRACKER_ANTHROPIC_API_KEY` | Reading postings, key points and the chatbot. Optional: without it, they are off | ✅ |
+| `APPTRACKER_AGENT_MODEL` | The Claude model for all three (`claude-haiku-5-5`) | ✅ |
 | `APPTRACKER_CLOUDFLARE_ACCOUNT_ID`, `APPTRACKER_CLOUDFLARE_API_TOKEN` | The browser for pages drawn by a script. Optional, and only used with the agent | ✅ |
 | `APPTRACKER_CLOUDFLARE_AI_TOKEN` | Search by meaning in job descriptions, used by the API and the worker. Optional: without it, exact words only | ✅ |

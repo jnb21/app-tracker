@@ -9,6 +9,7 @@ import { ToastProvider } from './components/Toast'
 import { Loading } from './components/States'
 import { DeletionPending } from './DeletionPending'
 import { SessionProvider, useSession } from './lib/session'
+import { AskPage } from './ask/AskPage'
 import { Onboarding } from './Onboarding'
 import { Settings } from './settings/Settings'
 import { Home } from './workspace/Home'
@@ -37,6 +38,7 @@ export function App() {
               <Route element={<Shell />}>
                 <Route index element={<Home />} />
                 <Route path="/searches/:searchId" element={<SearchPage />} />
+                <Route path="/ask" element={<AskPage />} />
                 <Route path="/settings" element={<Settings />} />
               </Route>
             </Route>
