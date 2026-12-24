@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     # agent; without them such pages are reported as unreadable.
     cloudflare_account_id: str | None = None
     cloudflare_api_token: SecretStr | None = None
+    # Search by meaning in job descriptions (app/embeddings.py): another token of the same account.
+    # Without it, only exact words are searched.
+    cloudflare_ai_token: SecretStr | None = None
     # Create the demo account at startup, and refill its sample data when visitors have deleted
     # most of it (app/demo/). Off in tests and by default.
     demo_account: bool = False

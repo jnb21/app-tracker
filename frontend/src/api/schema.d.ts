@@ -547,6 +547,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/job-descriptions/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Job Descriptions
+         * @description The user's applications whose description best matches q, by meaning and by exact words.
+         *     These are the best matches, not all of them: don't count with this.
+         */
+        get: operations["search_job_descriptions_api_job_descriptions_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/notes": {
         parameters: {
             query?: never;
@@ -966,6 +987,26 @@ export interface components {
         ImportRequest: {
             /** Url */
             url: string;
+        };
+        /** JobMatch */
+        JobMatch: {
+            /** Application Id */
+            application_id: number;
+            /** Company */
+            company: string;
+            /** Role */
+            role: string;
+            /** Stage */
+            stage: string;
+            /** Passages */
+            passages: string[];
+        };
+        /** JobSearchResponse */
+        JobSearchResponse: {
+            /** Matches */
+            matches: components["schemas"]["JobMatch"][];
+            /** By Meaning */
+            by_meaning: boolean;
         };
         /** KeyPointsResponse */
         KeyPointsResponse: {
@@ -2415,6 +2456,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeyPointsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_job_descriptions_api_job_descriptions_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                search_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSearchResponse"];
                 };
             };
             /** @description Validation Error */

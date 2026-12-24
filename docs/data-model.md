@@ -589,6 +589,39 @@ CREATE INDEX key_points_started ON key_points (started_at);
 - **`status`:** a run still `pending` after 2 minutes was lost, and a `failed` one is tried again when the application is opened an hour later or more.
 - **`started_at`:** the limits count the runs.
 
+## 14. job_indexes and job_chunks
+
+**What they're for:** searching job descriptions by meaning (decision 15). The worker fills both from `applications`, so they can be emptied and rebuilt at any time.
+
+```sql
+-- What was last indexed for each application.
+CREATE TABLE job_indexes (
+    application_id    bigint      PRIMARY KEY REFERENCES applications (id) ON DELETE CASCADE,
+    source_hash       bytea       NOT NULL CHECK (length(source_hash) = 32),
+    source_updated_at timestamptz NOT NULL
+);
+
+CREATE TABLE job_chunks (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    application_id bigint   NOT NULL REFERENCES job_indexes (application_id) ON DELETE CASCADE,
+    user_id        bigint   NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    position       smallint NOT NULL CHECK (position >= 0),
+    content        text     NOT NULL CHECK (length(content) BETWEEN 1 AND 2000),
+    words          tsvector NOT NULL GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
+    embedding      vector(1024),
+    UNIQUE (application_id, position)
+);
+
+CREATE INDEX job_chunks_user   ON job_chunks (user_id);
+CREATE INDEX job_chunks_to_do  ON job_chunks (id) WHERE embedding IS NULL;
+```
+
+**Column notes:**
+- **`source_updated_at`:** the application's `updated_at` when it was read. A newer one there means there's something to check.
+- **`source_hash`:** the SHA-256 of the description. If it's the same, only something else changed, such as the stage, and nothing is embedded again.
+- **`words`:** for exact words. The English setting ignores endings ("program" finds "programs").
+- **`embedding`:** null until Cloudflare has answered.
+
 ## Housekeeping (worker, hourly)
 
 | Table | Deletes |

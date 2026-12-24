@@ -245,3 +245,33 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 **Why quotes and not a summary:** a summary reads better, but the user could prepare for an interview on something the posting never said, and we couldn't check it.
 
 **Given up:** points can be a little long, since they keep the posting's own words.
+
+## 15. Searching job descriptions by meaning
+
+The RAG of decision 13. This is its first half, the search. The chatbot will use it to find passages before answering.
+
+**Chosen:** each description is split into passages of about 350 characters, stored in Postgres with a vector (pgvector) that stands for its meaning. The vectors come from **bge-m3 on Cloudflare Workers AI**.
+
+- **Meaning first, exact words for names.** Meaning finds "télétravail" for "work from home". Exact words find "ISO14443", which meaning ranked 3rd. A passage gets extra weight only when it has *every* word of the search.
+- **The worker indexes,** in small steps between emails. It picks up any application changed since it was last indexed, so older ones are indexed too, with no separate backfill.
+- **Comparing every passage,** with no approximate index: one user has a few thousand passages at most, and this never misses one.
+- **If Cloudflare fails,** the search uses exact words and says so. New passages wait and are tried again after 5 minutes.
+- **Always limited to the signed-in user,** in the SQL itself. Personal notes aren't indexed.
+
+**Measured, not guessed** (`uv run python -m evals.run_search`: 22 questions over 8 invented postings; the right posting must come first):
+
+| Choice | What the measurement said |
+|---|---|
+| Passages of 350 characters | Found more often than 700, where one passage mixes several subjects |
+| No company and role added to each passage | Adding them made all passages of a posting look alike, and results got worse |
+| Exact words only when all are present | Merging both lists as equals dropped the right answer from first place in 7 of 18 questions |
+| No minimum closeness | Wrong answers are sometimes as close as right ones, so the page says "closest", never "found" |
+
+The result is 21 of 22 in first place; exact words alone get about half.
+
+**Why bge-m3:** it's multilingual (the postings are in French and English), and the free 10,000 units a day cover about 9 million tokens, far more than needed. Voyage was the alternative. Anthropic has no embedding model.
+
+**Given up:**
+- This finds the *best* passages, never all of them. "How many jobs ask for Python?" needs SQL.
+- Changing the model means embedding everything again.
+- Descriptions and searches are sent to Cloudflare.

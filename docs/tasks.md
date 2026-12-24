@@ -100,7 +100,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | 🔄 | Phase 2: the agent, with our fetcher as its only tool |
 | 🔄 | Phase 3: the browser for pages drawn by a script; test 10–15 real links, then add search if it helps |
 | 🔄 | Key points of a description, with the full text behind a button (decision 14) |
-| | Phase 4: RAG, embeddings and semantic search over the descriptions |
+| 🔄 | Phase 4: RAG, embeddings and semantic search over the descriptions (decision 15) |
 | | Phase 5: the read-only chatbot |
 
 ## Later (purpose §4)

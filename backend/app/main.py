@@ -17,8 +17,10 @@ from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
 from app.demo import service as demo_service
 from app.email.worker import BackgroundWorker, sender_from
+from app.embeddings import embedder_from
 from app.errors import register_error_handlers
 from app.events.routes import router as events_router
+from app.jobsearch.routes import router as job_search_router
 from app.keep_awake import KeepAwake
 from app.keypoints.reader import KeyPointsReader
 from app.keypoints.routes import router as key_points_router
@@ -48,9 +50,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.key_points = KeyPointsRunner(
         app.state.pool, KeyPointsReader(claude, settings.agent_model) if claude else None
     )
+    app.state.embedder = embedder_from(settings)
     app.state.worker = None
     if settings.worker_in_api:
-        app.state.worker = BackgroundWorker(database_url, sender_from(settings))
+        app.state.worker = BackgroundWorker(database_url, sender_from(settings), app.state.embedder)
         app.state.worker.start()
     keep_awake = KeepAwake(settings.keep_awake_url) if settings.keep_awake_url else None
     if keep_awake:
@@ -75,6 +78,7 @@ app.include_router(searches_router)
 app.include_router(profile_router)
 app.include_router(applications_router)
 app.include_router(key_points_router)
+app.include_router(job_search_router)
 app.include_router(notes_router)
 app.include_router(postings_router)
 app.include_router(events_router)
