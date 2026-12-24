@@ -96,8 +96,8 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 
 | | Task |
 | --- | --- |
-| 🔄 | Phase 1, no AI: `postings` table, background imports, validated schema, warning when the description is missing or only a summary |
-| | Phase 2: the agent, with our fetcher as its only tool |
+| ✅ | Phase 1, no AI: `postings` table, background imports, validated schema, warning when the description is missing or only a summary |
+| 🔄 | Phase 2: the agent, with our fetcher as its only tool |
 | | Phase 3: test 10–15 real links, then add search and the browser where they help |
 | | Phase 4: RAG, embeddings and semantic search over the descriptions |
 | | Phase 5: the read-only chatbot |

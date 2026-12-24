@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     # Run the worker in a thread of the API process, for hosts without a separate worker
     # (Render's free plan). Docker and AWS run it as its own container instead.
     worker_in_api: bool = False
+    # The agent that reads job postings (app/postings/agent.py). Without a key it's off, and links
+    # are read from the page's own data only.
+    anthropic_api_key: SecretStr | None = None
+    agent_model: str = "claude-haiku-5-5"
     # Create the demo account at startup, and refill its sample data when visitors have deleted
     # most of it (app/demo/). Off in tests and by default.
     demo_account: bool = False

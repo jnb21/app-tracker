@@ -1074,6 +1074,8 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "ready" | "failed";
+            /** Failure */
+            failure: ("page_unavailable" | "interrupted" | "not_a_posting") | null;
             /** Company */
             company: string | null;
             /** Role */

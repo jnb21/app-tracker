@@ -275,6 +275,7 @@ def test_a_full_posting_fills_the_form(client: TestClient, sign_in: SignIn, serv
     assert posting == {
         "url": f"{server}/full",
         "status": "ready",
+        "failure": None,
         "company": "Shopify",
         "role": "Backend Developer Intern",
         "location": "Toronto, ON",
@@ -321,8 +322,8 @@ def test_a_private_address_fails_without_details(client: TestClient, sign_in: Si
 
     assert posting["status"] == "failed"
     assert set(posting) == {
-        "id", "url", "status", "company", "role", "location", "work_mode", "job_description",
-        "missing", "description_quality",
+        "id", "url", "status", "failure", "company", "role", "location", "work_mode",
+        "job_description", "missing", "description_quality",
     }  # fmt: skip
 
 
@@ -366,7 +367,7 @@ def pending_since(minutes: int) -> int:
 
 def test_a_lost_import_is_reported_as_failed(client: TestClient, sign_in: SignIn) -> None:
     sign_in()
-    recent, lost = pending_since(1), pending_since(3)
+    recent, lost = pending_since(2), pending_since(4)
 
     assert client.get(f"/api/postings/{recent}").json()["status"] == "pending"
     assert client.get(f"/api/postings/{lost}").json()["status"] == "failed"
@@ -388,7 +389,7 @@ def test_lost_imports_dont_count_towards_the_limit(
 ) -> None:
     sign_in()
     for _ in range(service.MAX_PENDING):
-        pending_since(3)
+        pending_since(4)
 
     assert import_and_wait(client, f"{server}/full")["status"] == "ready"
 

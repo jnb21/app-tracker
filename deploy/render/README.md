@@ -40,9 +40,10 @@ Nothing else to do: the API creates the tables the first time it starts (`app/mi
 ## 3. The services: the Blueprint
 
 1. Render → **New → Blueprint** → connect GitHub and allow Render to read the `app-tracker` repository → branch `main`. Render reads `render.yaml` and lists `apptracker-api` and `apptracker-web`.
-2. It asks for the two secrets:
+2. It asks for the secrets:
    - `APPTRACKER_DATABASE_URL`: the database's page → **Connect** → **Internal Database URL**.
    - `APPTRACKER_RESEND_API_KEY`: Resend → **API Keys → Create**, permission *Sending access*, domain `apptracker.fyi`. Copy it straight into Render; Resend shows it only once.
+   - `APPTRACKER_ANTHROPIC_API_KEY` (optional): platform.claude.com → **API keys**, with a monthly spend limit. Without it, the agent that reads postings is off. Render doesn't ask for a variable added after the first deploy: add it by hand in `apptracker-api` → **Environment**.
 3. **Apply.** The API builds from `backend/Dockerfile`, the frontend with `npm ci && npm run build`.
 4. Check the API's address on its page. If it isn't `https://apptracker-api.onrender.com` (Render adds a suffix when a name is taken), change the `/api/*` rewrite in `render.yaml` to the real one, in a PR.
 5. Open `https://<the API's address>/api/health`: it should answer `{"status":"ok","database":"ok","worker":"ok"}`. The API's **Logs** show the migrations applied and "Worker started inside the API".

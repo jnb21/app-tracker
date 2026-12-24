@@ -22,6 +22,8 @@ const EXPECTED = ['company', 'role', 'location'] as const
 /** What to tell the user under the link: what they still have to fill in. Work mode is left out
  * (most postings don't say), and the description has its own warning. */
 export function importNote(posting: Posting): string {
+  if (posting.failure === 'not_a_posting')
+    return "That link doesn't lead to a single job posting. Open the job itself and paste its link."
   if (posting.status === 'failed')
     return "We couldn't read that page. Fill in the details yourself."
   const missing = EXPECTED.filter((name) => posting.missing.includes(name))
@@ -34,6 +36,7 @@ export function importNote(posting: Posting): string {
 
 /** A warning when the job description isn't the whole posting, or null when it is. */
 export function descriptionWarning(posting: Posting): string | null {
+  if (posting.failure === 'not_a_posting') return null // the note says to use another link
   if (posting.status === 'failed' || posting.description_quality === 'missing')
     return "We couldn't find the job description. Copy it from the posting and paste it here."
   if (posting.description_quality === 'summary_only')
