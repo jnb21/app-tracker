@@ -267,7 +267,7 @@ The RAG of decision 13. This is its first half, the search. The chatbot will use
 | Exact words only when all are present | Merging both lists as equals dropped the right answer from first place in 7 of 18 questions |
 | No minimum closeness | Wrong answers are sometimes as close as right ones, so the page says "closest", never "found" |
 
-The result is 21 of 22 in first place; exact words alone get 11.
+The result is 21 of 22 in first place; exact words alone get about half.
 
 **Why bge-m3:** it's multilingual (the postings are in French and English), and the free 10,000 units a day cover about 9 million tokens, far more than needed. Voyage was the alternative. Anthropic has no embedding model.
 
