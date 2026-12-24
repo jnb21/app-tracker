@@ -82,4 +82,7 @@ def finish(conn: Conn, points_id: int, result: Result) -> None:
 
 
 def delete_expired(conn: Conn) -> dict[str, int]:
-    return {"key_points": repository.delete_replaced(conn, timedelta(days=30))}
+    return {
+        "key_points": repository.delete_replaced(conn, timedelta(days=30)),
+        "key_point_runs": repository.delete_old_runs(conn, timedelta(days=30)),
+    }

@@ -193,6 +193,20 @@ def test_at_the_limit_there_are_none(
     assert len(claude.requests) == 1
 
 
+def test_deleting_an_application_doesnt_give_its_run_back(
+    client: TestClient, sign_in: SignIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in()
+    monkeypatch.setattr(service, "RUNS_PER_DAY", 1)
+    claude = use(client, says())
+    application_id = add_application(client)
+    wait_for(client, application_id)
+    assert client.delete(f"/api/applications/{application_id}", headers=ORIGIN).status_code == 204
+
+    assert open_points(client, add_application(client)) == UNAVAILABLE
+    assert len(claude.requests) == 1
+
+
 def test_the_demo_account_has_its_own_limit(
     client: TestClient, sign_in: SignIn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -249,4 +263,11 @@ def test_only_replaced_key_points_are_deleted(db: Conn) -> None:
             started_at=datetime.now(UTC) - timedelta(days=days),
         )  # fmt: skip
 
-    assert service.delete_expired(db) == {"key_points": 1}  # the current ones stay, however old
+    for days in (31, 29):
+        insert(
+            db, "key_point_runs", user_id=user_id,
+            started_at=datetime.now(UTC) - timedelta(days=days),
+        )  # fmt: skip
+
+    # the current key points stay, however old
+    assert service.delete_expired(db) == {"key_points": 1, "key_point_runs": 1}

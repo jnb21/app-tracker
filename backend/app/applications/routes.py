@@ -84,11 +84,6 @@ def delete_application(application_id: Id, user: User, db: Db) -> Response:
     return Response(status_code=204)
 
 
-@router.post("/applications/{application_id}/restore")
-def restore_application(application_id: Id, user: User, db: Db) -> ApplicationResponse:
-    return ApplicationResponse.of(service.restore_application(db, user, application_id))
-
-
 @router.post("/applications/{application_id}/stage")
 def move_stage(
     application_id: Id, body: MoveStageRequest, user: User, db: Db

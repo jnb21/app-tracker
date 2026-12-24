@@ -248,7 +248,7 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 
 ## 15. Searching job descriptions by meaning
 
-The RAG of decision 13. This is its first half, the search. The chatbot will use it to find passages before answering.
+The RAG of decision 13. This is its first half, the search. The chatbot (decision 17) uses it to find passages before answering.
 
 **Chosen:** each description is split into passages of about 350 characters, stored in Postgres with a vector (pgvector) that stands for its meaning. The vectors come from **bge-m3 on Cloudflare Workers AI**.
 
@@ -275,3 +275,49 @@ The result is 21 of 22 in first place; exact words alone get about half.
 - This finds the *best* passages, never all of them. "How many jobs ask for Python?" needs SQL.
 - Changing the model means embedding everything again.
 - Descriptions and searches are sent to Cloudflare.
+
+## 16. Deleting an application is immediate, after a confirmation
+
+**Chosen:** a dialog asks first, then the row is deleted with everything about it: notes, events, reminders, history, key points, search passages and vectors.
+
+**Why:** one simple rule, with nothing hidden left behind, and nothing outdated for the search or the chatbot to find. The database does it alone, in one transaction.
+
+**Before:** the application was hidden for 30 days, with a 6-second Undo and no other way back.
+
+**Given up:** a deletion confirmed by mistake can't be undone. Only a database backup could bring it back.
+
+## 17. The read-only chatbot
+
+Phase 5 of decision 13: the "Ask" page answers questions about the user's own applications.
+
+**Chosen:** Claude picks a lookup and its filters. Our code runs it and gives back the result, and Claude looks again or answers. There are four lookups:
+
+| Lookup | For | How |
+|---|---|---|
+| `find_applications` | How many, which ones, stages, dates, places, words in the descriptions | SQL over every application |
+| `find_events` | Interviews, deadlines | SQL |
+| `read_application` | One posting: its requirements, tasks, history | SQL |
+| `search_descriptions` | Questions whose words can't be guessed | The search by meaning (decision 15) |
+
+**Rules:**
+- **Claude never writes SQL.** It fills in filters, which Pydantic checks. The queries are ours.
+- **It can only read.** No lookup changes anything, and each runs in a read-only transaction, so Postgres refuses a write even if our code had a bug.
+- **Only the signed-in user's data.** Every query filters by the user's id, which comes from the session and never from Claude. This rests on our queries: Postgres itself doesn't enforce it.
+- **Personal notes are never read,** so never sent to Claude. Companies, roles, dates, events and descriptions are.
+- **Descriptions are untrusted.** One may contain instructions for an AI. The worst it can do is make an answer wrong: there's nothing to change, send or open, and answers are shown as plain text, without links.
+- **The applications under an answer** are only ones a lookup really returned.
+
+**What the tests with real answers changed** (`uv run python -m evals.run_chat`: 21 questions with known answers, 20 or 21 right per run):
+- **Our code counts,** both totals and days. Claude miscounted days and confused years.
+- **A word match comes with the text around it.** "Work permit" in a posting can also mean that they don't help with one.
+- **Earlier questions are given as background,** not as Claude's own messages. It saw its old answers without the lookups behind them, and "corrected" right ones.
+- **At most 10 applications are listed,** with the total. Rows got lost when long lists were copied.
+
+**How it runs:** in background threads, like the imports. The page asks, then reads the conversation until the answer is there. Usually 2 to 7 seconds.
+
+**Limits:** 50 questions a day per user (20 for the demo account) and 3,000 per 30 days for everyone, at about $0.001 each. Questions are kept 30 days.
+
+**Given up:**
+- An answer can still be wrong. The page says so, and shows the applications to check.
+- Answers appear all at once instead of word by word: simpler, and they're short.
+- A new browser tab starts a new conversation, and there's no list of old ones.

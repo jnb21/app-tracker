@@ -41,7 +41,7 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | --- | --- |
 | ✅ | Searches: create, list, rename, archive, delete when empty |
 | ✅ | Onboarding survey (`mode`) and the first search |
-| ✅ | Applications: create (duplicate warning), detail, edit, soft delete and undo; housekeeping purges them after 30 days |
+| ✅ | Applications: create (duplicate warning), detail, edit, delete after a confirmation |
 | ✅ | Applications list: filters, search (including notes), sort, pages |
 | ✅ | Stages: move, history, undo the last move, correct a date |
 | ✅ | Bulk stage changes and deletes |
@@ -101,7 +101,8 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | 🔄 | Phase 3: the browser for pages drawn by a script; test 10–15 real links, then add search if it helps |
 | 🔄 | Key points of a description, with the full text behind a button (decision 14) |
 | 🔄 | Phase 4: RAG, embeddings and semantic search over the descriptions (decision 15) |
-| | Phase 5: the read-only chatbot |
+| 🔄 | Phase 5: the read-only chatbot (decision 17) |
+| | One budget for all AI costs: per user per day, and in total per month |
 
 ## Later (purpose §4)
 

@@ -1,5 +1,6 @@
 """The SQL for applications and their stage history (decisions 2 and 11). Every query is scoped
-to its user; deleted (in the trash) rows are only seen by restore and housekeeping."""
+to its user; rows with a deleted_at come from an earlier version that had a
+trash: only housekeeping sees them."""
 
 from datetime import date
 
@@ -167,29 +168,16 @@ def update_application(
         return cur.execute(query, [*changes.values(), application_id, user_id]).fetchone()
 
 
-def soft_delete(conn: Conn, user_id: int, application_id: int) -> bool:
-    cursor = conn.execute(
-        """
-        UPDATE applications SET deleted_at = now(), updated_at = now()
-        WHERE id = %s AND user_id = %s AND deleted_at IS NULL
-        """,
-        (application_id, user_id),
-    )
-    return cursor.rowcount == 1
-
-
-def restore(conn: Conn, user_id: int, application_id: int) -> Application | None:
-    """Take an application out of the trash. None if it isn't this user's or isn't deleted."""
-    query = sql.SQL(
-        "UPDATE applications SET deleted_at = NULL, updated_at = now() "
-        "WHERE id = %s AND user_id = %s AND deleted_at IS NOT NULL RETURNING {columns}"
-    ).format(columns=COLUMNS)
-    with conn.cursor(row_factory=class_row(Application)) as cur:
-        return cur.execute(query, (application_id, user_id)).fetchone()
+def delete_applications(conn: Conn, user_id: int, application_ids: list[int]) -> int:
+    """For good. Notes, events, reminders, history, key points and search passages cascade."""
+    return conn.execute(
+        "DELETE FROM applications WHERE id = ANY(%s) AND user_id = %s AND deleted_at IS NULL",
+        (application_ids, user_id),
+    ).rowcount
 
 
 def delete_old_deleted(conn: Conn) -> int:
-    """Deleted more than 30 days ago. Notes, events, history and reminders cascade."""
+    """Put in the trash of an earlier version more than 30 days ago."""
     return conn.execute(
         "DELETE FROM applications WHERE deleted_at < now() - interval '30 days'"
     ).rowcount
@@ -295,16 +283,6 @@ def set_happened_on(
             """,
             (happened_on, change_id, user_id),
         ).fetchone()
-
-
-def soft_delete_many(conn: Conn, user_id: int, application_ids: list[int]) -> int:
-    return conn.execute(
-        """
-        UPDATE applications SET deleted_at = now(), updated_at = now()
-        WHERE id = ANY(%s) AND user_id = %s AND deleted_at IS NULL
-        """,
-        (application_ids, user_id),
-    ).rowcount
 
 
 # the summary (counts and "needs attention")

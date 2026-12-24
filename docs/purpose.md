@@ -65,7 +65,7 @@ Every feature of the current app, with its decision for the rebuild.
 | Notes per application | Keep | Cheap and useful. |
 | Search, stage filters, sorting | Keep | Needed at 500 applications. |
 | Bulk change stage / archive | Keep | Needed at 500 applications. |
-| Delete with undo | Keep | Protects data. |
+| Delete with a confirmation | Keep | Protects from a wrong click. Undo and the trash were dropped: a deleted application is really gone. |
 | Duplicate detection (same company + role) | Keep | Easy to double-add at 500 applications. |
 | Pipeline cards (stage counts) | Keep | Core job 2. |
 | Three layouts: table, split inbox, cards | Change | Design one great main view first, then add others. |
@@ -92,7 +92,7 @@ Every feature of the current app, with its decision for the rebuild.
 | Autofill the form from a job link | Keep | Core job 1. |
 | Save the job description text | Keep | Postings disappear. It's cheap and also feeds the AI features later. |
 | Key points of a posting | Keep | Shorter than the whole description. About $0.0005 each (decision 14). |
-| Ask assistant (questions over saved postings) | Later | It's the most complex part: a separate service, embeddings, pgvector. |
+| Ask assistant (questions over saved postings) | Keep | Read-only, about $0.001 a question (decision 17). |
 
 ### Extras
 | Feature | Decision | Why |

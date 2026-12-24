@@ -1,4 +1,4 @@
-"""Applications: create with the duplicate warning, detail, edit, trash and restore
+"""Applications: create with the duplicate warning, detail, edit and delete
 (data-model.md, sections 6 and 7)."""
 
 from datetime import date, datetime
@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
+from app.jobsearch.service import index_changed
 from tests.conftest import SignIn
 
 ORIGIN = {"Origin": "https://testserver"}
@@ -213,39 +214,46 @@ def test_edit_cannot_empty_required_fields_or_move_the_stage(
         assert response.status_code == 422
 
 
-# trash and restore
+# deleting
 
 
-def test_deleted_application_goes_to_the_trash_and_can_be_restored(
+def test_a_deleted_application_is_gone_with_everything_about_it(
     client: TestClient, sign_in: SignIn
 ) -> None:
     sign_in()
-    created = add(client, new_search(client)).json()
-    url = f"/api/applications/{created['id']}"
+    search_id = new_search(client)
+    application_id = add(client, search_id, job_description="Write Python code.").json()["id"]
+    url = f"/api/applications/{application_id}"
+    kept = add(client, search_id, company="Kept").json()["id"]
+    run("INSERT INTO notes (application_id, body) VALUES (%s, 'a note')", (application_id,))
+    with psycopg.connect(str(get_settings().database_url)) as conn:
+        while index_changed(conn):
+            pass
+    assert run("SELECT count(*) FROM job_chunks") == [(1,)]
 
     assert client.delete(url, headers=ORIGIN).status_code == 204
+
+    assert run("SELECT id FROM applications") == [(kept,)]
+    for table in ("job_chunks", "job_indexes", "notes"):
+        assert run(f"SELECT count(*) FROM {table}") == [(0,)]  # noqa: S608
+    assert run("SELECT DISTINCT application_id FROM stage_changes") == [(kept,)]
     assert client.get(url).status_code == 404
     assert client.patch(url, json={"role": "x"}, headers=ORIGIN).status_code == 404
     assert client.delete(url, headers=ORIGIN).status_code == 404
 
-    restored = client.post(f"{url}/restore", headers=ORIGIN)
 
-    assert restored.status_code == 200
-    assert restored.json()["role"] == "Backend Intern"
-    assert client.get(url).status_code == 200
-    assert client.post(f"{url}/restore", headers=ORIGIN).status_code == 404  # not in the trash
-
-
-def test_an_application_in_the_trash_still_keeps_its_search(
+def test_a_search_can_be_deleted_once_its_applications_are(
     client: TestClient, sign_in: SignIn
 ) -> None:
-    """Deleting the search stays refused while the trash can still restore the application."""
     sign_in()
     search_id = new_search(client)
-    created = add(client, search_id).json()
-    client.delete(f"/api/applications/{created['id']}", headers=ORIGIN)
+    application_id = add(client, search_id).json()["id"]
+    url = f"/api/searches/{search_id}"
+    assert client.delete(url, headers=ORIGIN).status_code == 409
 
-    assert client.delete(f"/api/searches/{search_id}", headers=ORIGIN).status_code == 409
+    client.delete(f"/api/applications/{application_id}", headers=ORIGIN)
+
+    assert client.delete(url, headers=ORIGIN).status_code == 204
 
 
 # someone else's: 404, as if it didn't exist
@@ -263,7 +271,6 @@ def test_someone_elses_search_or_application_is_404(client: TestClient, sign_in:
         client.get(url),
         client.patch(url, json={"role": "Mine now"}, headers=ORIGIN),
         client.delete(url, headers=ORIGIN),
-        client.post(f"{url}/restore", headers=ORIGIN),
     ):
         assert response.status_code == 404
         assert response.json()["error"]["code"] == "not_found"

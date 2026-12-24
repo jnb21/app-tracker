@@ -1,4 +1,4 @@
-import { Archive, LogOut, Plus, Settings, X } from 'lucide-react'
+import { Archive, LogOut, MessageCircleQuestion, Plus, Settings, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink } from 'react-router'
 import { useMe, useSession } from '../lib/session'
@@ -86,6 +86,9 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
       )}
 
       <div className="sidebar-bottom">
+        <NavLink to="/ask" className="sidebar-item">
+          <MessageCircleQuestion size={16} aria-hidden /> Ask
+        </NavLink>
         <NavLink to="/settings" className="sidebar-item">
           <Settings size={16} aria-hidden /> Settings
         </NavLink>

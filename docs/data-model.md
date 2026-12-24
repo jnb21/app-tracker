@@ -243,8 +243,8 @@ CREATE INDEX searches_user ON searches (user_id);
 - The detail view reads one row, including the job description.
 - Edits update the row.
 - A stage move (single or bulk) updates `stage` **and** inserts into `stage_changes` in one transaction.
-- Delete sets `deleted_at`, and "Undo" clears it.
-- Housekeeping removes rows deleted more than 30 days ago.
+- Delete removes the row for good, after a confirmation, with its notes, events, reminders, history, key points and search passages (cascade).
+- `deleted_at` is no longer set. It marks rows put in the trash by an earlier version, which housekeeping removes after 30 days. Then the column can be dropped.
 
 **Stages:**
 ```
@@ -289,7 +289,7 @@ CREATE INDEX applications_purge  ON applications (deleted_at) WHERE deleted_at I
 - **`applied_on`:** a `date` (a calendar day, with no time-zone shift). It stays `NULL` while the stage is `saved`.
 - **`company_key`, `role_key`:** generated, normalized columns for the duplicate check. A duplicate **warns** ("Save anyway?") and never blocks, because applying twice can be legitimate.
 - **`job_description`:** kept on the row. List queries never select it, and Postgres stores large text out of line (TOAST), so lists stay fast.
-- **`deleted_at`:** soft delete for "Undo". The row is permanently removed after 30 days, and its children cascade.
+- **`deleted_at`:** no longer set, see above.
 
 **No-response flag:** an application with `stage = 'applied'` and `stage_changed_at` older than 30 days is flagged "no response" in the needs-attention view. There's no "ghosted" stage, so users don't have to mark it themselves.
 - **Internship searches:** the in-app flag only.
@@ -587,7 +587,20 @@ CREATE INDEX key_points_started ON key_points (started_at);
 **Column notes:**
 - **`description_hash`:** the SHA-256 of the description that was read. An edited description has another hash, so its old key points are never shown.
 - **`status`:** a run still `pending` after 2 minutes was lost, and a `failed` one is tried again when the application is opened an hour later or more.
-- **`started_at`:** the limits count the runs.
+- **`started_at`:** when the last try began.
+
+The limits count another table, because key points are deleted with their application, and deleting one mustn't give its run back:
+
+```sql
+CREATE TABLE key_point_runs (
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    bigint      REFERENCES users (id) ON DELETE SET NULL,
+    started_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX key_point_runs_user    ON key_point_runs (user_id, started_at);
+CREATE INDEX key_point_runs_started ON key_point_runs (started_at);
+```
 
 ## 14. job_indexes and job_chunks
 
@@ -622,6 +635,35 @@ CREATE INDEX job_chunks_to_do  ON job_chunks (id) WHERE embedding IS NULL;
 - **`words`:** for exact words. The English setting ignores endings ("program" finds "programs").
 - **`embedding`:** null until Cloudflare has answered.
 
+## 15. chat_questions
+
+**What it's for:** questions to the chatbot and their answers (decision 17). Also counted for the limits.
+
+```sql
+CREATE TABLE chat_questions (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id         bigint      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    conversation_id uuid        NOT NULL,
+    question        text        NOT NULL CHECK (length(question) BETWEEN 1 AND 1000),
+    status          text        NOT NULL DEFAULT 'pending'
+                                CHECK (status IN ('pending', 'ready', 'failed')),
+    answer          text,
+    application_ids bigint[]    NOT NULL DEFAULT '{}',
+    input_tokens    integer     CHECK (input_tokens >= 0),
+    output_tokens   integer     CHECK (output_tokens >= 0),
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    CHECK ((status = 'ready') = (answer IS NOT NULL))
+);
+
+CREATE INDEX chat_questions_user         ON chat_questions (user_id, created_at);
+CREATE INDEX chat_questions_conversation ON chat_questions (conversation_id, id);
+CREATE INDEX chat_questions_created      ON chat_questions (created_at);
+```
+
+**Column notes:**
+- **`conversation_id`:** made by the page, random. On the shared demo account, it keeps one visitor from reading another's conversation by guessing.
+- **`application_ids`:** the applications the answer is about. No foreign key: a deleted one is simply no longer shown. The answer's text can still name it until the question is deleted.
+
 ## Housekeeping (worker, hourly)
 
 | Table | Deletes |
@@ -630,7 +672,9 @@ CREATE INDEX job_chunks_to_do  ON job_chunks (id) WHERE embedding IS NULL;
 | `sessions` | Expired sessions |
 | `auth_tokens` | Tokens that expired more than 7 days ago |
 | `rate_limit_events` | Rows older than 24 hours |
-| `applications` | Rows soft-deleted more than 30 days ago (cascades to notes, events, history, reminders) |
+| `applications` | Rows put in the trash by an earlier version more than 30 days ago |
 | `email_outbox` | Sent rows older than 30 days, failed rows older than 90 days |
 | `postings` | Imports older than 30 days |
 | `key_points` | Those of a description that has changed, after 30 days |
+| `key_point_runs` | Rows older than 30 days |
+| `chat_questions` | Rows older than 30 days |

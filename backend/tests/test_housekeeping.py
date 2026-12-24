@@ -94,7 +94,9 @@ def test_rate_limit_events_go_after_24_hours(db: Conn) -> None:
 # applications
 
 
-def test_the_trash_is_emptied_after_30_days_with_the_history(db: Conn) -> None:
+def test_the_old_trash_is_emptied_after_30_days_with_the_history(
+    db: Conn,
+) -> None:
     user = add_user(db)
     search = insert(db, "searches", user_id=user, kind="internship", name="Summer 2027",
                     term_season="summer", term_year=2027)  # fmt: skip

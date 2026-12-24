@@ -158,16 +158,9 @@ def update_application(
 
 
 def delete_application(conn: Conn, user: CurrentUser, application_id: int) -> None:
-    """Into the trash: restore can undo it for 30 days, then housekeeping removes it."""
-    if not repository.soft_delete(conn, user.id, application_id):
+    """For good, with everything about it: the page asks for a confirmation first."""
+    if not repository.delete_applications(conn, user.id, [application_id]):
         raise NOT_FOUND
-
-
-def restore_application(conn: Conn, user: CurrentUser, application_id: int) -> Application:
-    application = repository.restore(conn, user.id, application_id)
-    if application is None:
-        raise NOT_FOUND
-    return application
 
 
 # stages (data-model.md, section 7). Any move is allowed: real searches skip steps.
@@ -256,7 +249,7 @@ def bulk_change(
     if len(current) != len(ids):
         raise ApiError(404, "not_found", "Some of these applications don't exist.")
     if action == "delete":
-        return repository.soft_delete_many(conn, user.id, ids)
+        return repository.delete_applications(conn, user.id, ids)
     if stage is None:
         raise ValueError("a bulk move needs a stage")
     moving = [i for i in ids if current[i] != stage]
@@ -286,5 +279,5 @@ def summary(
 
 
 def delete_expired(conn: Conn) -> dict[str, int]:
-    """Empty the trash of what was deleted more than 30 days ago."""
+    """What an earlier version put in the trash more than 30 days ago."""
     return {"applications": repository.delete_old_deleted(conn)}

@@ -17,6 +17,7 @@ export type Note = S['NoteResponse']
 export type CalendarEvent = S['EventResponse']
 export type UpcomingEvent = S['UpcomingEventResponse']
 export type Posting = S['PostingResponse']
+export type ChatQuestion = S['QuestionResponse']
 export type Session = S['SessionResponse']
 export type Stage = S['MoveStageRequest']['stage']
 export type Sort = 'applied' | 'company' | 'activity'
@@ -100,7 +101,6 @@ export const applications = {
   update: (id: number, body: ApplicationChanges) =>
     request<Application>('PATCH', `/applications/${id}`, body),
   remove: (id: number) => request<void>('DELETE', `/applications/${id}`),
-  restore: (id: number) => request<Application>('POST', `/applications/${id}/restore`),
   move: (id: number, stage: Stage, happened_on?: string) =>
     request<Application>('POST', `/applications/${id}/stage`, { stage, happened_on }),
   undoMove: (id: number) => request<Application>('POST', `/applications/${id}/stage/undo`),
@@ -114,6 +114,13 @@ export const applications = {
 export const postings = {
   start: (url: string) => request<Posting>('POST', '/postings', { url }),
   get: (id: number) => request<Posting>('GET', `/postings/${id}`),
+}
+
+// questions about one's own applications: ask, then read the conversation until it's answered
+export const chat = {
+  ask: (conversation_id: string, question: string) =>
+    request<ChatQuestion>('POST', '/chat/questions', { conversation_id, question }),
+  conversation: (id: string) => request<ChatQuestion[]>('GET', `/chat/conversations/${id}`),
 }
 
 // notes and events

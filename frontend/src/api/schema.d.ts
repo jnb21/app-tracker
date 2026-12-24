@@ -391,23 +391,6 @@ export interface paths {
         patch: operations["update_application_api_applications__application_id__patch"];
         trace?: never;
     };
-    "/api/applications/{application_id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Restore Application */
-        post: operations["restore_application_api_applications__application_id__restore_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/applications/{application_id}/stage": {
         parameters: {
             query?: never;
@@ -560,6 +543,46 @@ export interface paths {
          *     These are the best matches, not all of them: don't count with this.
          */
         get: operations["search_job_descriptions_api_job_descriptions_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Ask about one's own applications. The answer comes later, in the conversation.
+         */
+        post: operations["ask_api_chat_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Conversation
+         * @description Its questions, oldest first. Call again while the last one is pending.
+         */
+        get: operations["get_conversation_api_chat_conversations__conversation_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -814,6 +837,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** AskRequest */
+        AskRequest: {
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /** Question */
+            question: string;
         };
         /**
          * BulkRequest
@@ -1176,6 +1209,22 @@ export interface components {
             /** Description Quality */
             description_quality: ("full" | "summary_only" | "missing") | null;
         };
+        /** QuestionResponse */
+        QuestionResponse: {
+            /** Id */
+            id: number;
+            /** Question */
+            question: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "ready" | "failed";
+            /** Answer */
+            answer: string | null;
+            /** Sources */
+            sources: components["schemas"]["SourceResponse"][];
+        };
         /** RegisterRequest */
         RegisterRequest: {
             /** Email */
@@ -1247,6 +1296,17 @@ export interface components {
             user_agent: string | null;
             /** Ip */
             ip: string | null;
+        };
+        /** SourceResponse */
+        SourceResponse: {
+            /** Application Id */
+            application_id: number;
+            /** Search Id */
+            search_id: number;
+            /** Company */
+            company: string;
+            /** Role */
+            role: string;
         };
         /** StageChangeResponse */
         StageChangeResponse: {
@@ -2211,37 +2271,6 @@ export interface operations {
             };
         };
     };
-    restore_application_api_applications__application_id__restore_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                application_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApplicationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     move_stage_api_applications__application_id__stage_post: {
         parameters: {
             query?: never;
@@ -2488,6 +2517,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_chat_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_conversation_api_chat_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionResponse"][];
                 };
             };
             /** @description Validation Error */
