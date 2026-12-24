@@ -18,6 +18,7 @@ users ─┬─< sessions              users ─< searches ─< applications    
                                                         └─< events ─< reminders ──┘
 ```
 
+- `postings` (section 12) hangs off `users` only: it holds imports of posting links, before they become applications.
 - Events are their own table, so one application can have an online assessment and several interviews, each with its own reminders.
 - There's no `companies` table yet: the company is a text column on applications. It can be added later for logos.
 
@@ -511,6 +512,47 @@ CREATE INDEX email_outbox_user ON email_outbox (user_id, created_at DESC);
 
 **Kept for:** sent emails 30 days, failed emails 90 days. Rows are deleted immediately when the account is finally deleted.
 
+## 12. postings
+
+**What it's for:** one row per import of a posting link (decision 13): what the user pasted, whether it could be read, and the fields found. It fills in the "add" form. What the user saves is the application, which is the reviewed copy.
+
+**Flows that use it:**
+- "Fill from link" inserts a `pending` row, and the API's importer finishes it as `ready` or `failed`.
+- The form asks for the row until it's no longer pending.
+
+```sql
+CREATE TABLE postings (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id          bigint      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    url              text        NOT NULL CHECK (url ~ '^https?://' AND length(url) <= 2048),
+    status           text        NOT NULL DEFAULT 'pending'
+                                 CHECK (status IN ('pending', 'ready', 'failed')),
+    failure          text        CHECK (failure IN ('page_unavailable', 'interrupted')),
+    source           text        CHECK (source IN ('job_posting', 'page_tags')),
+    company          text        CHECK (length(btrim(company)) BETWEEN 1 AND 120),
+    role             text        CHECK (length(btrim(role)) BETWEEN 1 AND 200),
+    location         text        CHECK (length(location) <= 120),
+    work_mode        text        CHECK (work_mode IN ('remote', 'hybrid', 'onsite')),
+    job_description  text        CHECK (length(job_description) <= 50000),
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    finished_at      timestamptz,
+    CHECK ((status = 'pending') = (finished_at IS NULL)),
+    CHECK ((status = 'failed') = (failure IS NOT NULL)),
+    CHECK ((status = 'ready') = (source IS NOT NULL))
+);
+
+CREATE INDEX postings_user ON postings (user_id, created_at DESC);
+```
+
+**Column notes:**
+- **`status`:** `pending`, then `ready` or `failed`, and it never changes again. The `CHECK`s tie it to `finished_at`, `failure` and `source`, so a half-finished row can't exist.
+- **`failure`:** `page_unavailable` (couldn't be fetched, or isn't allowed) or `interrupted` (a bug, or the API restarted). The user sees one message for both, and the exact reason is only logged.
+- **`source`:** how the fields were read. `job_posting` is the page's own job data. `page_tags` means only its title and preview tags, whose description is a teaser, never the whole posting. The agent adds its own value.
+- **The fields** have the same limits as `applications`. `NULL` means the page didn't say.
+- **No link to `applications`:** the application holds its own reviewed copy, so an import can be deleted without losing anything.
+
+**Kept for:** 30 days, long enough to see which sites fail.
+
 ## Housekeeping (worker, hourly)
 
 | Table | Deletes |
@@ -521,3 +563,4 @@ CREATE INDEX email_outbox_user ON email_outbox (user_id, created_at DESC);
 | `rate_limit_events` | Rows older than 24 hours |
 | `applications` | Rows soft-deleted more than 30 days ago (cascades to notes, events, history, reminders) |
 | `email_outbox` | Sent rows older than 30 days, failed rows older than 90 days |
+| `postings` | Imports older than 30 days |

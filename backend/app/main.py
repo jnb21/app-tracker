@@ -20,6 +20,7 @@ from app.errors import register_error_handlers
 from app.events.routes import router as events_router
 from app.migrate import migrate
 from app.notes.routes import router as notes_router
+from app.postings.importer import Importer
 from app.postings.routes import router as postings_router
 from app.profile.routes import router as profile_router
 from app.searches.routes import router as searches_router
@@ -27,8 +28,8 @@ from app.searches.routes import router as searches_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Runs once at startup (migrate, maybe the demo account, open the pool, maybe start the
-    worker) and once at shutdown (stop them)."""
+    """Runs once at startup (migrate, maybe the demo account, open the pool, start the
+    posting importer, maybe start the worker) and once at shutdown (stop them)."""
     settings = get_settings()
     database_url = str(settings.database_url)
     migrate(database_url)  # refuses to start if a migration fails or was edited
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with psycopg.connect(database_url) as conn:  # commits on success
             demo_service.ensure_demo_account(conn)
     app.state.pool = open_pool(database_url)
+    app.state.importer = Importer(app.state.pool)
     app.state.worker = None
     if settings.worker_in_api:
         app.state.worker = BackgroundWorker(database_url, sender_from(settings))
@@ -45,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         if app.state.worker:
             app.state.worker.stop()
+        app.state.importer.stop()  # before the pool: it still has results to store
         app.state.pool.close()
 
 

@@ -175,3 +175,42 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - The free database has no backups. The paid plan adds them.
 
 `deploy/aws/` and the SES sender stay in the repo, ready for when the app has users: decision 1 still describes the target.
+
+## 13. Reading job postings: an agent, then RAG over the descriptions
+
+**Chosen:** a posting link is read in the background and becomes validated, normalized data. An agent does the reading when the page's own job data isn't enough, and the saved descriptions later feed a read-only chatbot. Each part has one job:
+
+| Part | Job |
+| --- | --- |
+| **FastAPI** | Receives the URL, starts the import and reports its status |
+| **Agent** | Decides how to retrieve the posting, and interprets the content |
+| **Browser and search tools** | Retrieve job information that is publicly accessible |
+| **Pydantic** | Validates the JSON the agent returns |
+| **PostgreSQL** | Stores the normalized posting |
+| **RAG** | Indexes job descriptions for semantic search |
+
+**Rules:**
+- **The agent never touches the database.** It returns JSON, and our code validates and stores it.
+- **`null` means "the page didn't say"**, never a guess. The list of missing fields is worked out by our code, so it can't contradict the data.
+- **Pydantic checks the shape, not the truth.** Values are also checked against the source text, and the user reviews everything before saving.
+- **The cheapest source comes first:** the page's `JobPosting` data, then the agent with our own fetcher, then search or a browser. The agent has limits on steps, time and cost.
+- **Nothing is bypassed:** no logins, CAPTCHAs or blocks. Those imports end in "paste the description".
+- **Search only finds the same job elsewhere.** Its result must match the company, role and location. The app still doesn't look for jobs (purpose §5).
+- **Page content is untrusted:** a posting may contain instructions aimed at the agent. It has no tool that changes data.
+- **The chatbot is read-only.** It can't add, change or delete rows. Counts, stages and dates are answered with SQL, and questions about a posting's content with RAG, always limited to the signed-in user.
+
+**Built in phases:**
+1. **Foundation, no AI:** the `postings` table, background imports, the validated schema, and a warning when the description is missing or only a summary.
+2. The agent, with our fetcher as its only tool.
+3. A test on 10–15 real links, which decides when search and the browser are added.
+4. RAG: embeddings and semantic search.
+5. The read-only chatbot.
+
+**Why:**
+- Job sites don't share one format. A posting on jobs.apple.com has no `JobPosting` data: autofill found the role and a 115-character teaser, while the full text (about 3,500 characters) sat in a script made for Apple's own page. A hand-written reader per site would break each time a site changes.
+- The RAG can only find what was saved, so complete descriptions come first.
+- An agent can take longer than a request should, so imports run in the background.
+
+**How imports run (phase 1):** in a small thread pool inside the API, not in the email worker, which checks for work only every 5 seconds: too slow for "under 10 seconds" (core job 1). Reading a page never holds a database connection. If the API restarts during an import, it's reported as failed after 2 minutes and the user tries again.
+
+**Given up:** the simplicity of autofill without AI, and a fully free feature (AI calls cost money, so they get limits per user and in total). The browser needs more memory than a small server offers, and embeddings probably need a second provider: both are settled in their own phase. This replaces the plan in `hld.md` of a separate agent service that talks only to the API, unless phase 2 shows a need for it.

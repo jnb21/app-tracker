@@ -1,11 +1,12 @@
 import { Wand2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ApiError, messageOf } from '../api/client'
 import { applications, type NewApplication, type Stage } from '../api/endpoints'
 import { Dialog } from '../components/Dialog'
 import { Field, fieldErrors } from '../components/Field'
 import { useToast } from '../components/Toast'
 import { todayIso } from '../lib/dates'
+import { descriptionWarning, importNote, importPosting } from '../lib/postings'
 import { STAGES } from '../lib/stages'
 import { useWorkspace } from './workspace'
 
@@ -27,7 +28,8 @@ const EMPTY = {
   applied_on: '',
 }
 
-/** Paste a link to fill the form (no AI: the page's own job data), check, save. */
+/** Paste a link to fill the form (no AI: the page's own job data), check, save. Says so when the
+ * page didn't give the whole job description. */
 export function AddApplicationDialog({ open, searchId, onClose, onCreated }: Props) {
   const toast = useToast()
   const { changed } = useWorkspace()
@@ -35,13 +37,20 @@ export function AddApplicationDialog({ open, searchId, onClose, onCreated }: Pro
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [filling, setFilling] = useState(false)
   const [fillNote, setFillNote] = useState<string | null>(null)
+  const [descriptionNote, setDescriptionNote] = useState<string | null>(null)
+  // The import the form is waiting for. Closing the form or starting another one changes it, so
+  // a late answer never fills in the wrong form.
+  const currentImport = useRef(0)
   const [duplicate, setDuplicate] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   function close() {
+    currentImport.current += 1
     setForm(EMPTY)
     setErrors({})
+    setFilling(false)
     setFillNote(null)
+    setDescriptionNote(null)
     setDuplicate(null)
     onClose()
   }
@@ -56,11 +65,15 @@ export function AddApplicationDialog({ open, searchId, onClose, onCreated }: Pro
       setErrors({ posting_url: 'Paste a full link, starting with https://' })
       return
     }
+    const thisImport = ++currentImport.current
+    const isCurrent = () => currentImport.current === thisImport
     setFilling(true)
     setErrors({})
     setFillNote(null)
+    setDescriptionNote(null)
     try {
-      const found = await applications.preview(form.posting_url.trim())
+      const found = await importPosting(form.posting_url.trim(), isCurrent)
+      if (!found) return
       setForm((f) => ({
         ...f,
         company: found.company ?? f.company,
@@ -69,16 +82,14 @@ export function AddApplicationDialog({ open, searchId, onClose, onCreated }: Pro
         work_mode: found.work_mode ?? f.work_mode,
         job_description: found.job_description ?? f.job_description,
       }))
-      const got = [found.company, found.role, found.location].filter(Boolean).length
-      setFillNote(
-        got
-          ? 'Filled from the posting. Check the details before saving.'
-          : "That page didn't say much: fill in the details yourself.",
-      )
+      setFillNote(importNote(found))
+      // No warning about finding nothing if the user had already pasted the text themselves.
+      const alreadyPasted = !found.job_description && form.job_description.trim()
+      setDescriptionNote(alreadyPasted ? null : descriptionWarning(found))
     } catch (error) {
-      setFillNote(messageOf(error))
+      if (isCurrent()) setFillNote(messageOf(error))
     } finally {
-      setFilling(false)
+      if (isCurrent()) setFilling(false)
     }
   }
 
@@ -262,6 +273,11 @@ export function AddApplicationDialog({ open, searchId, onClose, onCreated }: Pro
           </Field>
         )}
         <div className="span-2">
+          {descriptionNote && (
+            <p className="alert alert-info" role="status">
+              {descriptionNote}
+            </p>
+          )}
           <Field
             label="Job description"
             error={errors.job_description}
@@ -273,7 +289,10 @@ export function AddApplicationDialog({ open, searchId, onClose, onCreated }: Pro
                 className="input"
                 rows={5}
                 value={form.job_description}
-                onChange={set('job_description')}
+                onChange={(e) => {
+                  set('job_description')(e)
+                  setDescriptionNote(null)
+                }}
               />
             )}
           </Field>

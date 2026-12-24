@@ -65,7 +65,7 @@ backend/app/
 ├── db.py              ✅ connection pool, get_db (one transaction per request), one()
 ├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
 ├── migrate.py         ✅ migration runner (checksums, advisory lock)
-├── migrations/        ✅ 001–012
+├── migrations/        ✅ 001–013
 ├── auth/              ✅ accounts and sessions
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + passwords.py     helper: Argon2id, the rules for new passwords
@@ -86,7 +86,11 @@ backend/app/
 ├── demo/              the shared demo account: created or repaired at startup, sample data refilled
 │   ├── service.py  repository.py  __main__.py (`python -m app.demo` resets it)
 │   ├── + sample.py        helper: the sample companies, roles, notes and stage weights
-└── postings/          fetching a posting page and filling the form (autofill)
+└── postings/          importing a posting link to fill the form (autofill, decision 13)
+    ├── routes.py  schemas.py  service.py  repository.py  models.py
+    ├── + importer.py      helper: reads pages in background threads, then stores the result
+    ├── + fetcher.py       helper: fetches a page safely (public addresses only, time and size limits)
+    └── + extract.py       helper: reads the fields from the HTML, without AI
 ```
 
 Each folder holds the standard files it needs (`email/` has no routes yet). `+` marks a feature's helper modules.
@@ -139,7 +143,8 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | GET, POST | `/applications/{id}/events` | List / add (plans its reminders) | ✅ |
 | GET | `/searches/{id}/events?days=7` | The "Upcoming" panel | ✅ |
 | PATCH, DELETE | `/events/{id}` | Reschedule, mark done or cancel (replans or cancels reminders) / delete | ✅ |
-| POST | `/postings/preview` | Fetch a posting link and return the fields it found (autofill) | ✅ |
+| POST | `/postings` | Start importing a posting link (autofill): 202, `pending` | ✅ |
+| GET | `/postings/{id}` | The import: its status, the fields found, what's missing, and whether the description is complete | ✅ |
 
 ## 3. Key flows
 
@@ -204,9 +209,17 @@ sequenceDiagram
     participant J as Job site
     participant D as Postgres
 
-    B->>A: POST /postings/preview {url}
-    A->>J: fetch the page (time limit, size limit, public addresses only)
-    A-->>B: {company, role, location, work_mode, description}
+    B->>A: POST /postings {url}
+    A->>D: insert the import (pending), COMMIT
+    A-->>B: 202 {id, status: pending}
+    par in a background thread
+        A->>J: fetch the page (time limit, size limit, public addresses only)
+        A->>D: ready + the fields found, or failed
+    and until it's no longer pending
+        B->>A: GET /postings/{id}
+        A-->>B: {status, fields, missing, description_quality}
+    end
+    B->>B: fill in the form, warn if the description isn't complete
     B->>A: POST /searches/{id}/applications
     A->>D: same company + role in this search?
     alt duplicate and not confirmed
@@ -292,6 +305,15 @@ stateDiagram-v2
     pending --> cancelled: its event was cancelled first
 ```
 
+**An import of a posting link**
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: link submitted
+    pending --> ready: page read (some fields can still be missing)
+    pending --> failed: page unavailable, an error, or still pending after 2 minutes
+```
+
 ## 5. Background jobs (the worker)
 
 One process, `python -m app.email.worker`, the same codebase and image as the API.
@@ -300,7 +322,7 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | --- | --- | --- |
 | Queue reminders | every ~5 s | Due `pending` reminders → outbox emails (§3) |
 | Send emails | every ~5 s | Due `pending` outbox rows → SES, with retries |
-| Housekeeping | hourly | The deletions listed in data-model.md: expired sessions and tokens, old rate-limit rows, soft-deleted applications after 30 days, accounts 7 days after a deletion request, old outbox rows |
+| Housekeeping | hourly | The deletions listed in data-model.md: expired sessions and tokens, old rate-limit rows, soft-deleted applications after 30 days, accounts 7 days after a deletion request, old outbox rows, imports after 30 days |
 | Follow-ups | daily (later) | Full-time searches: "no response in 30 days" emails |
 
 ## 6. Error codes
@@ -324,12 +346,11 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | 409 | `email_taken` | Confirming an email change after another account took that address |
 | 409 | `not_pending_deletion` | Restoring an account that isn't being deleted |
 | 409 | `possible_duplicate` | Same company and role in this search (send `confirm_duplicate` to save anyway) |
-| 422 | `posting_unavailable` | Autofill couldn't fetch the page, or it isn't allowed (the reason is only logged) |
 | 422 | `invalid_input` | Fields missing or of the wrong type (with `fields`) |
 | 422 | `invalid_email`, `invalid_time_zone`, `password_too_short`, `password_too_long`, `password_too_common`, `password_is_email` | Specific validation problems |
 | 422 | `date_in_future` | An applied date or a move dated after the user's today |
 | 422 | `same_email` | Changing the email to the one already in use |
-| 429 | `rate_limited` | Too many attempts (with `Retry-After`) |
+| 429 | `rate_limited` | Too many attempts, or 5 posting links still being read (with `Retry-After`) |
 | 500 | `internal_error` | A bug. Details are only in the server log |
 | 503 | `database_unavailable` | The database can't be reached |
 

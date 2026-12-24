@@ -23,6 +23,7 @@ from app.email import service as email_service
 from app.email.senders import ConsoleSender, ResendSender, Sender, SesSender
 from app.email.service import send_due_email
 from app.events import service as events_service
+from app.postings import service as postings_service
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ CLEANUPS: tuple[Callable[[Connection[TupleRow]], dict[str, int]], ...] = (
     auth_service.delete_expired,
     applications_service.delete_expired,
     email_service.delete_expired,
+    postings_service.delete_expired,
 )
 
 

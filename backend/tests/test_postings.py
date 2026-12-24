@@ -2,15 +2,24 @@
 
 import json
 import threading
+import time
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import errors
+from pydantic import ValidationError
 
-from app.postings import fetcher
+from app.config import get_settings
+from app.postings import fetcher, importer, service
 from app.postings.extract import extract
+from app.postings.schemas import ExtractedPosting
 from tests.conftest import SignIn
+from tests.db_helpers import Conn, add_user, insert, rejects
 
 ORIGIN = {"Origin": "https://testserver"}
 
@@ -26,6 +35,15 @@ JOB_POSTING = {
     "jobLocationType": "TELECOMMUTE",
     "description": "<p>Build <b>things</b>.</p><ul><li>Python</li><li>SQL</li></ul>",
 }
+
+
+LONG_DESCRIPTION = "You will build and test services. " * 20
+
+# What jobs.apple.com answered in December 2026: no JobPosting, only a teaser in the page's tags.
+TEASER_PAGE = """<html><head><title>Software Developer in Test (SDET) - Jobs at Apple</title>
+    <meta property="og:title" content="Software Developer in Test (SDET) - Jobs at Apple">
+    <meta property="og:description" content="Apply for a Software Developer in Test (SDET) job at
+    Apple. Read about the role and find out if it's right for you."></head></html>"""
 
 
 def page_with(data: object) -> str:
@@ -44,7 +62,7 @@ def test_a_job_posting_gives_every_field() -> None:
     assert posting.role == "Backend Developer Intern"
     assert posting.location == "Toronto, ON"
     assert posting.work_mode == "remote"
-    assert posting.description == "Build things.\n\n- Python\n- SQL"
+    assert posting.job_description == "Build things.\n\n- Python\n- SQL"
 
 
 def test_a_job_posting_inside_a_graph_is_found() -> None:
@@ -61,7 +79,7 @@ def test_without_a_job_posting_the_page_tags_are_used() -> None:
 
     posting = extract(html)
 
-    assert (posting.role, posting.company, posting.description) == (
+    assert (posting.role, posting.company, posting.job_description) == (
         "Data Intern & Analyst",
         "Acme",
         "Crunch numbers.",
@@ -80,7 +98,7 @@ def test_broken_json_ld_and_long_values_are_handled() -> None:
 def test_an_empty_page_gives_nothing() -> None:
     posting = extract("<html></html>")
 
-    assert (posting.company, posting.role, posting.description) == (None, None, None)
+    assert (posting.company, posting.role, posting.job_description) == (None, None, None)
 
 
 # the fetcher refuses anything that isn't a public web page
@@ -115,6 +133,13 @@ class Pages(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 (the stdlib's name)
         if self.path == "/job":
             self.reply(200, "text/html; charset=utf-8", page_with(JOB_POSTING).encode())
+        elif self.path == "/full":
+            data = {**JOB_POSTING, "description": LONG_DESCRIPTION}
+            self.reply(200, "text/html; charset=utf-8", page_with(data).encode())
+        elif self.path == "/teaser":
+            self.reply(200, "text/html; charset=utf-8", TEASER_PAGE.encode())
+        elif self.path == "/empty":
+            self.reply(200, "text/html", b"<html></html>")
         elif self.path == "/moved":
             self.send_response(302)
             self.send_header("Location", "/job")
@@ -170,38 +195,214 @@ def test_a_bad_answer_is_refused(server: str, path: str) -> None:
         fetcher.fetch(f"{server}{path}")
 
 
-# the route
+# the shape every way of reading a posting must return
 
 
-def test_preview_fills_the_form(client: TestClient, sign_in: SignIn, server: str) -> None:
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"source": "page_tags", "salary": "100k"},  # an unknown field
+        {"source": "page_tags", "work_mode": "sometimes"},
+        {"source": "page_tags", "company": "   "},  # blank isn't a value: it must be null
+        {"source": "page_tags", "role": "x" * 201},
+        {"company": "Apple"},  # where it came from is required
+    ],
+)
+def test_a_bad_extraction_is_refused(fields: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        ExtractedPosting(**fields)
+
+
+# the database's own rules
+
+
+def test_an_import_is_pending_ready_or_failed_never_in_between(db: Conn) -> None:
+    base = {"user_id": add_user(db), "url": "https://example.com/job"}
+    now = datetime.now(UTC)
+
+    insert(db, "postings", **base)
+    insert(db, "postings", **base, status="ready", source="page_tags", finished_at=now)
+    insert(db, "postings", **base, status="failed", failure="interrupted", finished_at=now)
+    rejects(db, errors.CheckViolation, "postings", **base, status="ready", source="page_tags")
+    rejects(db, errors.CheckViolation, "postings", **base, status="ready", finished_at=now)
+    rejects(db, errors.CheckViolation, "postings", **base, status="failed", finished_at=now)
+    rejects(db, errors.CheckViolation, "postings", user_id=base["user_id"], url="ftp://x.com")
+
+
+def test_imports_go_after_30_days(db: Conn) -> None:
+    user_id = add_user(db)
+    for days in (31, 29):
+        created_at = datetime.now(UTC) - timedelta(days=days)
+        insert(db, "postings", user_id=user_id, url="https://x.com", created_at=created_at)
+
+    assert service.delete_expired(db) == {"postings": 1}
+
+
+# the routes
+
+
+def start(client: TestClient, url: str) -> dict[str, Any]:
+    response = client.post("/api/postings", json={"url": url}, headers=ORIGIN)
+    assert response.status_code == 202, response.text
+    return dict(response.json())
+
+
+def import_and_wait(client: TestClient, url: str) -> dict[str, Any]:
+    posting = start(client, url)
+    deadline = time.monotonic() + 10
+    while posting["status"] == "pending":
+        assert time.monotonic() < deadline, "the import never finished"
+        time.sleep(0.02)
+        posting = client.get(f"/api/postings/{posting['id']}").json()
+    return posting
+
+
+def test_an_import_starts_pending(client: TestClient, sign_in: SignIn, server: str) -> None:
     sign_in()
 
-    response = client.post("/api/postings/preview", json={"url": f"{server}/job"}, headers=ORIGIN)
+    posting = start(client, f"{server}/full")
 
-    assert response.status_code == 200
-    assert response.json() == {
-        "posting_url": f"{server}/job",
+    assert posting["status"] == "pending"
+    assert (posting["missing"], posting["description_quality"]) == ([], None)
+
+
+def test_a_full_posting_fills_the_form(client: TestClient, sign_in: SignIn, server: str) -> None:
+    sign_in()
+
+    posting = import_and_wait(client, f"{server}/full")
+
+    del posting["id"]
+    assert posting == {
+        "url": f"{server}/full",
+        "status": "ready",
         "company": "Shopify",
         "role": "Backend Developer Intern",
         "location": "Toronto, ON",
         "work_mode": "remote",
-        "job_description": "Build things.\n\n- Python\n- SQL",
+        "job_description": LONG_DESCRIPTION.strip(),
+        "missing": [],
+        "description_quality": "full",
     }
 
 
-def test_preview_of_a_private_address_gives_no_details(client: TestClient, sign_in: SignIn) -> None:
+@pytest.mark.parametrize(
+    ("path", "missing", "quality"),
+    [
+        ("/job", [], "summary_only"),  # a JobPosting, but its description is one line
+        ("/teaser", ["company", "location", "work_mode"], "summary_only"),
+        ("/empty", ["company", "role", "location", "work_mode", "job_description"], "missing"),
+    ],
+)
+def test_what_the_page_lacks_is_reported(
+    client: TestClient, sign_in: SignIn, server: str, path: str, missing: list[str], quality: str
+) -> None:
     sign_in()
 
-    response = client.post(
-        "/api/postings/preview", json={"url": "http://169.254.169.254/"}, headers=ORIGIN
-    )
+    posting = import_and_wait(client, f"{server}{path}")
 
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "posting_unavailable"
-    assert "169.254" not in response.text
+    assert posting["status"] == "ready"
+    assert (posting["missing"], posting["description_quality"]) == (missing, quality)
 
 
-def test_preview_needs_a_session(client: TestClient) -> None:
-    response = client.post("/api/postings/preview", json={"url": "https://x.com"}, headers=ORIGIN)
+def test_a_long_teaser_is_still_not_the_full_description(
+    client: TestClient, sign_in: SignIn, server: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in()
+    long_teaser = f'<meta name="description" content="{LONG_DESCRIPTION}">'
+    monkeypatch.setattr(fetcher, "fetch", lambda url: long_teaser)
+
+    assert import_and_wait(client, f"{server}/any")["description_quality"] == "summary_only"
+
+
+def test_a_private_address_fails_without_details(client: TestClient, sign_in: SignIn) -> None:
+    sign_in()
+
+    posting = import_and_wait(client, "http://169.254.169.254/")
+
+    assert posting["status"] == "failed"
+    assert set(posting) == {
+        "id", "url", "status", "company", "role", "location", "work_mode", "job_description",
+        "missing", "description_quality",
+    }  # fmt: skip
+
+
+def test_an_unexpected_error_ends_the_import(
+    client: TestClient, sign_in: SignIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(html: str) -> ExtractedPosting:
+        raise RuntimeError("a bug")
+
+    sign_in()
+    monkeypatch.setattr(fetcher, "fetch", lambda url: "<html></html>")
+    monkeypatch.setattr(importer, "extract", broken)
+
+    assert import_and_wait(client, "https://example.com/job")["status"] == "failed"
+
+
+def test_a_page_with_text_postgres_refuses_still_ends(
+    client: TestClient, sign_in: SignIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in()
+    page = page_with({**JOB_POSTING, "title": "Intern\x00"})  # Postgres text can't hold NUL
+    monkeypatch.setattr(fetcher, "fetch", lambda url: page)
+
+    assert import_and_wait(client, "https://example.com/job")["status"] == "failed"
+
+
+def pending_since(minutes: int) -> int:
+    """A pending import nobody is working on, for the only user."""
+    with psycopg.connect(str(get_settings().database_url)) as conn:
+        row = conn.execute(
+            """
+            INSERT INTO postings (user_id, url, created_at)
+            SELECT id, 'https://example.com/job', now() - make_interval(mins => %s) FROM users
+            RETURNING id
+            """,
+            (minutes,),
+        ).fetchone()
+        assert row is not None
+        return int(row[0])
+
+
+def test_a_lost_import_is_reported_as_failed(client: TestClient, sign_in: SignIn) -> None:
+    sign_in()
+    recent, lost = pending_since(1), pending_since(3)
+
+    assert client.get(f"/api/postings/{recent}").json()["status"] == "pending"
+    assert client.get(f"/api/postings/{lost}").json()["status"] == "failed"
+
+
+def test_too_many_imports_at_once_are_refused(client: TestClient, sign_in: SignIn) -> None:
+    sign_in()
+    for _ in range(service.MAX_PENDING):
+        pending_since(0)
+
+    response = client.post("/api/postings", json={"url": "https://x.com"}, headers=ORIGIN)
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "10"
+
+
+def test_lost_imports_dont_count_towards_the_limit(
+    client: TestClient, sign_in: SignIn, server: str
+) -> None:
+    sign_in()
+    for _ in range(service.MAX_PENDING):
+        pending_since(3)
+
+    assert import_and_wait(client, f"{server}/full")["status"] == "ready"
+
+
+def test_an_import_is_private_to_its_user(client: TestClient, sign_in: SignIn, server: str) -> None:
+    sign_in("jordan@uni.ca")
+    posting = import_and_wait(client, f"{server}/full")
+    sign_in("someone@else.ca")
+
+    assert client.get(f"/api/postings/{posting['id']}").status_code == 404
+
+
+def test_imports_need_a_session(client: TestClient) -> None:
+    response = client.post("/api/postings", json={"url": "https://x.com"}, headers=ORIGIN)
 
     assert response.status_code == 401
+    assert client.get("/api/postings/1").status_code == 401

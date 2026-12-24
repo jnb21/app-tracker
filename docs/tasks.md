@@ -92,6 +92,16 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | | Branch protection on `main` requiring CI |
 | | Later, with users: AWS (`deploy/aws/`): SES out of the sandbox, backups, move apptracker.fyi |
 
+## Step 12: reading postings with an agent, then RAG (decision 13)
+
+| | Task |
+| --- | --- |
+| 🔄 | Phase 1, no AI: `postings` table, background imports, validated schema, warning when the description is missing or only a summary |
+| | Phase 2: the agent, with our fetcher as its only tool |
+| | Phase 3: test 10–15 real links, then add search and the browser where they help |
+| | Phase 4: RAG, embeddings and semantic search over the descriptions |
+| | Phase 5: the read-only chatbot |
+
 ## Later (purpose §4)
 
-Company logos · drafts of unfinished applications · moving an application to another term · Google sign-in · key points of a posting · the Ask assistant (agent service, pgvector) · resume and cover letter per application · salary · CSV export and import · calendar export (`.ics`) · the full-time version · the future app.
+Company logos · drafts of unfinished applications · moving an application to another term · Google sign-in · key points of a posting · resume and cover letter per application · salary · CSV export and import · calendar export (`.ics`) · the full-time version · the future app.

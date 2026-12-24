@@ -565,7 +565,7 @@ export interface paths {
         patch: operations["edit_note_api_notes__note_id__patch"];
         trace?: never;
     };
-    "/api/postings/preview": {
+    "/api/postings": {
         parameters: {
             query?: never;
             header?: never;
@@ -575,11 +575,28 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Preview
-         * @description Fetch a posting link and return the fields found, to fill the "add" form. Nothing is
-         *     saved. Signed-in users only, so the fetcher isn't open to the world.
+         * Start Import
+         * @description Start reading a posting link, to fill the "add" form. Ask GET /postings/{id} for the
+         *     result. Signed-in users only, so the fetcher isn't open to the world.
          */
-        post: operations["preview_api_postings_preview_post"];
+        post: operations["start_import_api_postings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/postings/{posting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Import */
+        get: operations["get_import_api_postings__posting_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -924,6 +941,11 @@ export interface components {
              */
             worker: "ok" | "stopped" | "separate";
         };
+        /** ImportRequest */
+        ImportRequest: {
+            /** Url */
+            url: string;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -1037,19 +1059,21 @@ export interface components {
             /** Email */
             email: string;
         };
-        /** PreviewRequest */
-        PreviewRequest: {
+        /**
+         * PostingResponse
+         * @description An import. While it's pending, ask again; once ready, any field can still be null: the
+         *     form shows what was found and the user fills in the rest.
+         */
+        PostingResponse: {
+            /** Id */
+            id: number;
             /** Url */
             url: string;
-        };
-        /**
-         * PreviewResponse
-         * @description What the page told us. Any field can be null: the form shows what was found and the user
-         *     fills in the rest.
-         */
-        PreviewResponse: {
-            /** Posting Url */
-            posting_url: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "ready" | "failed";
             /** Company */
             company: string | null;
             /** Role */
@@ -1060,6 +1084,10 @@ export interface components {
             work_mode: string | null;
             /** Job Description */
             job_description: string | null;
+            /** Missing */
+            missing: ("company" | "role" | "location" | "work_mode" | "job_description")[];
+            /** Description Quality */
+            description_quality: ("full" | "summary_only" | "missing") | null;
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -2453,7 +2481,7 @@ export interface operations {
             };
         };
     };
-    preview_api_postings_preview_post: {
+    start_import_api_postings_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2462,9 +2490,40 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PreviewRequest"];
+                "application/json": components["schemas"]["ImportRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_import_api_postings__posting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -2472,7 +2531,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PreviewResponse"];
+                    "application/json": components["schemas"]["PostingResponse"];
                 };
             };
             /** @description Validation Error */
