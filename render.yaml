@@ -31,6 +31,8 @@ services:
         value: App Tracker <no-reply@apptracker.fyi>
       - key: APPTRACKER_RESEND_API_KEY
         sync: false
+      - key: APPTRACKER_ANTHROPIC_API_KEY # optional: the agent that reads postings
+        sync: false
 
   # The frontend: built files on Render's CDN. /api/* is passed to the API, so the browser sees
   # one site (the session cookie and the Origin check need that).

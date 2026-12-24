@@ -207,6 +207,7 @@ sequenceDiagram
     participant B as Browser
     participant A as API
     participant J as Job site
+    participant C as Claude
     participant D as Postgres
 
     B->>A: POST /postings {url}
@@ -214,6 +215,11 @@ sequenceDiagram
     A-->>B: 202 {id, status: pending}
     par in a background thread
         A->>J: fetch the page (time limit, size limit, public addresses only)
+        opt the page's own data isn't enough, and no limit is reached
+            A->>C: the link, then the page as numbered lines
+            C-->>A: another page to read, or the fields and the description's line numbers
+            A->>A: keep only what the pages say, copy the lines
+        end
         A->>D: ready + the fields found, or failed
     and until it's no longer pending
         B->>A: GET /postings/{id}
@@ -311,7 +317,7 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> pending: link submitted
     pending --> ready: page read (some fields can still be missing)
-    pending --> failed: page unavailable, an error, or still pending after 2 minutes
+    pending --> failed: page unavailable, not a job posting, an error, or still pending after 3 minutes
 ```
 
 ## 5. Background jobs (the worker)
@@ -366,3 +372,5 @@ All read by `config.py` with the `APPTRACKER_` prefix.
 | `APPTRACKER_TEST_DATABASE_URL` | Tests only. Must name a `*_test` database | ✅ |
 | `APPTRACKER_EMAIL_SENDER` | `console` or `ses` | worker |
 | `APPTRACKER_EMAIL_FROM`, `AWS_REGION` | SES | worker |
+| `APPTRACKER_ANTHROPIC_API_KEY` | The agent that reads postings. Optional: without it, the agent is off | ✅ |
+| `APPTRACKER_AGENT_MODEL` | The agent's Claude model (`claude-haiku-5-5`) | ✅ |

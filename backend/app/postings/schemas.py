@@ -10,8 +10,10 @@ from app.postings.models import Posting
 Url = Annotated[
     str, StringConstraints(strip_whitespace=True, max_length=2048, pattern=r"^https?://\S+$")
 ]
-# job_posting: the page's schema.org JobPosting. page_tags: only its title and preview tags.
-Source = Literal["job_posting", "page_tags"]
+# Where the description came from. job_posting: the page's schema.org JobPosting. page_tags: only
+# its title and preview tags. agent: read by the agent.
+Source = Literal["job_posting", "page_tags", "agent"]
+Failure = Literal["page_unavailable", "interrupted", "not_a_posting"]
 DetailField = Literal["company", "role", "location", "work_mode", "job_description"]
 # summary_only: there's some text, but not the whole posting.
 DescriptionQuality = Literal["full", "summary_only", "missing"]
@@ -48,6 +50,7 @@ class PostingResponse(BaseModel):
     id: int
     url: str
     status: Literal["pending", "ready", "failed"]
+    failure: Failure | None  # only when failed
     company: str | None
     role: str | None
     location: str | None

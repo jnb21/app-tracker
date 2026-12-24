@@ -211,6 +211,16 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - The RAG can only find what was saved, so complete descriptions come first.
 - An agent can take longer than a request should, so imports run in the background.
 
-**How imports run (phase 1):** in a small thread pool inside the API, not in the email worker, which checks for work only every 5 seconds: too slow for "under 10 seconds" (core job 1). Reading a page never holds a database connection. If the API restarts during an import, it's reported as failed after 2 minutes and the user tries again.
+**How imports run (phase 1):** in a small thread pool inside the API, not in the email worker, which checks for work only every 5 seconds: too slow for "under 10 seconds" (core job 1). Reading a page never holds a database connection. If the API restarts during an import, it's reported as failed after 3 minutes and the user tries again.
 
-**Given up:** the simplicity of autofill without AI, and a fully free feature (AI calls cost money, so they get limits per user and in total). The browser needs more memory than a small server offers, and embeddings probably need a second provider: both are settled in their own phase. This replaces the plan in `hld.md` of a separate agent service that talks only to the API, unless phase 2 shows a need for it.
+**Given up:** the simplicity of autofill without AI, and a fully free feature (AI calls cost money, so they get limits per user and in total). The browser needs more memory than a small server offers, and embeddings probably need a second provider: both are settled in their own phase. This replaces the plan in `hld.md` of a separate agent service that talks only to the API.
+
+**How the agent works (phase 2):**
+- **It answers with line numbers.** Our code turns the page into numbered lines (the visible text, then the texts inside its scripts' data), and copies the lines the agent chose. The description is the posting's own words, never a rewrite, and long ones stay cheap.
+- **Its short values are checked:** a company, role or location that isn't written on the pages becomes `null`.
+- **One tool, `fetch_page`,** with the same protections as any other import. It opens only the pasted link and links found on pages already read, so instructions hidden in a posting can't make it send data to an address of their choice.
+- **It runs only when needed:** no company, no role, or no full description in the page's own data.
+- **Limits:** 3 pages, 5 answers and about a minute per run; 30 runs a day per user (10 for the demo account, whose password is public) and 1,000 per 30 days for everyone. Past a limit, or if Claude fails, the import falls back to the page's own data.
+- **The model is Claude Haiku 5.5**, the cheapest, made for extraction. `APPTRACKER_AGENT_MODEL` changes it. Phase 3 checks if it's good enough.
+- **The loop is our own code**, not the SDK's tool runner: that's where the limits and the token counts are.
+- **Without an API key it's off**, and autofill works as in phase 1.

@@ -54,6 +54,41 @@ def mark_ready(conn: Conn, posting_id: int, found: ExtractedPosting) -> None:
     )
 
 
+def lock_agent_runs(conn: Conn) -> None:
+    """One import at a time counts the runs and starts its own, so the limits are exact. Released
+    when the transaction ends."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('posting_agent'))")
+
+
+def count_agent_runs(conn: Conn, posting_id: int) -> tuple[int, int, str]:
+    """Runs by this import's user in the last 24 hours, runs by everyone in the last 30 days, and
+    the user's email."""
+    row = conn.execute(
+        """
+        SELECT (SELECT count(*) FROM postings
+                WHERE user_id = p.user_id AND agent_started_at > now() - interval '24 hours'),
+               (SELECT count(*) FROM postings
+                WHERE agent_started_at > now() - interval '30 days'),
+               u.email
+        FROM postings p JOIN users u ON u.id = p.user_id WHERE p.id = %s
+        """,
+        (posting_id,),
+    ).fetchone()
+    by_user, by_everyone, email = one(row)
+    return int(by_user), int(by_everyone), str(email)
+
+
+def start_agent_run(conn: Conn, posting_id: int) -> None:
+    conn.execute("UPDATE postings SET agent_started_at = now() WHERE id = %s", (posting_id,))
+
+
+def record_usage(conn: Conn, posting_id: int, input_tokens: int, output_tokens: int) -> None:
+    conn.execute(
+        "UPDATE postings SET input_tokens = %s, output_tokens = %s WHERE id = %s",
+        (input_tokens, output_tokens, posting_id),
+    )
+
+
 def mark_failed(conn: Conn, posting_id: int, failure: str) -> None:
     conn.execute(
         """

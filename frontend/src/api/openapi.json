@@ -2965,6 +2965,22 @@
             ],
             "title": "Status"
           },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "page_unavailable",
+                  "interrupted",
+                  "not_a_posting"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
           "company": {
             "anyOf": [
               {
@@ -3056,6 +3072,7 @@
           "id",
           "url",
           "status",
+          "failure",
           "company",
           "role",
           "location",

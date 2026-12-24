@@ -4,6 +4,12 @@
 #   docker compose up -d db
 name: apptracker
 
+x-backend-env: &backend-env
+  APPTRACKER_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  APPTRACKER_PUBLIC_ORIGIN: http://localhost:8090 # must match the address in the browser
+  APPTRACKER_EMAIL_SENDER: console
+  APPTRACKER_DEMO_ACCOUNT: "true" # "Try the demo account" (app/demo/)
+
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg19-trixie
@@ -26,11 +32,10 @@ services:
   api:
     build: ./backend
     image: apptracker-backend:local # one image, shared with the worker
-    environment: &backend-env
-      APPTRACKER_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      APPTRACKER_PUBLIC_ORIGIN: http://localhost:8090 # must match the address in the browser
-      APPTRACKER_EMAIL_SENDER: console
-      APPTRACKER_DEMO_ACCOUNT: "true" # "Try the demo account" (app/demo/)
+    environment:
+      <<: *backend-env
+      # The agent that reads postings. Empty: it's off. Only the API gets it.
+      APPTRACKER_ANTHROPIC_API_KEY: ${APPTRACKER_ANTHROPIC_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

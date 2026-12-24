@@ -34,7 +34,9 @@ services:
     build: ../../backend
     image: apptracker-backend:prod
     restart: unless-stopped
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      APPTRACKER_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-} # empty: the posting agent is off
     depends_on:
       db:
         condition: service_healthy

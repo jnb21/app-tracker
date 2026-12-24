@@ -64,8 +64,8 @@ flowchart TB
 | **Caddy** | HTTPS certificates, serves the built frontend, sends `/api/*` to the API, security headers | API | To adapt from the old app |
 | **API** | Every user request: accounts, searches, applications, notes, events | Postgres | **Built:** accounts, tracker, notes, events, autofill (steps 5–8) |
 | **Worker** | Turns due reminders into emails, sends the outbox through SES, hourly housekeeping | Postgres, SES | **Built:** reminders, sending (console sender), housekeeping. SES in step 11 |
-| **Postgres** | All data. Migrations run at API startup | — | **Built**: 13 migrations |
-| **Agent** | Reads postings the page's own data doesn't cover; later, the read-only chatbot (decision 13) | Never the database: it returns JSON that the API validates | Next |
+| **Postgres** | All data. Migrations run at API startup | — | **Built**: 14 migrations |
+| **Agent** | Reads postings the page's own data doesn't cover; later, the read-only chatbot (decision 13) | Claude's API and job sites. Never the database: its answer is checked by the API, which it runs inside | **Built:** reading postings. The chatbot is later |
 | **S3** | Nightly `pg_dump` backups | — | To adapt from the old app |
 
 Only Caddy is reachable from the internet (ports 80 and 443). The API, the worker and Postgres are on Docker's private network.
@@ -92,7 +92,7 @@ Only Caddy is reachable from the internet (ports 80 and 443). The API, the worke
 
 **A request from the browser.** The browser sends the `__Host-session` cookie → Caddy → API. `check_origin` refuses requests from other sites that change data. `current_user` finds the session. The route runs its SQL in one transaction, filtered by the user's id.
 
-**Adding an application (core job 1).** The student pastes a link → the API starts an import and reads the posting page in the background → the form fills in, and says what's missing → saving inserts the application and its first history row in one transaction.
+**Adding an application (core job 1).** The student pastes a link → the API starts an import and reads the posting page in the background, with the agent if the page's own data isn't enough → the form fills in, and says what's missing → saving inserts the application and its first history row in one transaction.
 
 **A reminder (core job 4).** Saving an event plans its reminders (48 hours before, and the morning of, in the user's time zone). The worker checks every few seconds: due reminders become outbox emails, and outbox emails are sent through SES with retries. Missed or failed ones are shown in the app. Sequence diagrams for these are in [`lld.md`](lld.md).
 
