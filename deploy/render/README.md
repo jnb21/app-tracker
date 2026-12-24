@@ -13,7 +13,7 @@ browser ──► apptracker-web (static site, Render's CDN) ─┬─ /        
 | Part | Plan | Cost |
 | --- | --- | --- |
 | `apptracker-web` (static site) | Free | $0 |
-| `apptracker-api` (web service) | Free: sleeps after ~15 idle minutes, the first visit then waits up to a minute | $0 |
+| `apptracker-api` (web service) | Free: sleeps after ~15 idle minutes, so it calls itself every 10 (`APPTRACKER_KEEP_AWAKE_URL`: change it in `render.yaml` if the API's address changes). Uses about 744 of the 750 free hours a month: no room for a second free web service | $0 |
 | `apptracker` database | Free for its first month, then the paid plan (backups included) | $0, then about $6–7 a month |
 | Resend | Free tier (about 100 emails a day) | $0 |
 

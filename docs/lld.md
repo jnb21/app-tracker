@@ -63,6 +63,7 @@ backend/app/
 ├── main.py            ✅ app, lifespan (migrate, then open the pool), app-wide check_origin, routers
 ├── config.py          ✅ settings from environment variables, checked at startup
 ├── db.py              ✅ connection pool, get_db (one transaction per request), one()
+├── keep_awake.py      ✅ calls the API's own address so a free host doesn't put it to sleep
 ├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
 ├── migrate.py         ✅ migration runner (checksums, advisory lock)
 ├── migrations/        ✅ 001–013
@@ -374,3 +375,4 @@ All read by `config.py` with the `APPTRACKER_` prefix.
 | `APPTRACKER_EMAIL_FROM`, `AWS_REGION` | SES | worker |
 | `APPTRACKER_ANTHROPIC_API_KEY` | The agent that reads postings. Optional: without it, the agent is off | ✅ |
 | `APPTRACKER_AGENT_MODEL` | The agent's Claude model (`claude-haiku-5-5`) | ✅ |
+| `APPTRACKER_KEEP_AWAKE_URL` | The API's public health address, called every 10 minutes on a free host. Optional | ✅ |

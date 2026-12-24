@@ -171,7 +171,7 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 **Why:** with no users yet, the AWS plan (decision 1, about $20–40 a month) pays for capacity nobody uses, and credits are better kept for later projects. The code doesn't change between hosts: only settings do.
 
 **Given up, for now:**
-- The free API sleeps after about 15 idle minutes. The first visit then waits up to a minute, and reminders due while it sleeps go out when it wakes.
+- The free API sleeps after about 15 idle minutes, so it calls its own `/api/health` through its public address every 10 minutes (`APPTRACKER_KEEP_AWAKE_URL`). It can't wake itself if it ever does sleep: the next visit then waits up to a minute, and due reminders go out when it wakes. One service awake all month uses about 744 of the 750 free hours, so there's no room for a second free web service.
 - The free database has no backups. The paid plan adds them.
 
 `deploy/aws/` and the SES sender stay in the repo, ready for when the app has users: decision 1 still describes the target.
