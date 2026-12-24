@@ -1539,28 +1539,69 @@
         }
       }
     },
-    "/api/postings/preview": {
+    "/api/postings": {
       "post": {
-        "summary": "Preview",
-        "description": "Fetch a posting link and return the fields found, to fill the \"add\" form. Nothing is\nsaved. Signed-in users only, so the fetcher isn't open to the world.",
-        "operationId": "preview_api_postings_preview_post",
+        "summary": "Start Import",
+        "description": "Start reading a posting link, to fill the \"add\" form. Ask GET /postings/{id} for the\nresult. Signed-in users only, so the fetcher isn't open to the world.",
+        "operationId": "start_import_api_postings_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PreviewRequest"
+                "$ref": "#/components/schemas/ImportRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/postings/{posting_id}": {
+      "get": {
+        "summary": "Get Import",
+        "operationId": "get_import_api_postings__posting_id__get",
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PreviewResponse"
+                  "$ref": "#/components/schemas/PostingResponse"
                 }
               }
             }
@@ -2597,6 +2638,21 @@
         ],
         "title": "HealthResponse"
       },
+      "ImportRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^https?://\\S+$",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ImportRequest"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -2890,26 +2946,24 @@
         ],
         "title": "PasswordResetRequest"
       },
-      "PreviewRequest": {
+      "PostingResponse": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
           "url": {
             "type": "string",
-            "maxLength": 2048,
-            "pattern": "^https?://\\S+$",
             "title": "Url"
-          }
-        },
-        "type": "object",
-        "required": [
-          "url"
-        ],
-        "title": "PreviewRequest"
-      },
-      "PreviewResponse": {
-        "properties": {
-          "posting_url": {
+          },
+          "status": {
             "type": "string",
-            "title": "Posting Url"
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
           },
           "company": {
             "anyOf": [
@@ -2965,19 +3019,53 @@
               }
             ],
             "title": "Job Description"
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "company",
+                "role",
+                "location",
+                "work_mode",
+                "job_description"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "description_quality": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "summary_only",
+                  "missing"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Quality"
           }
         },
         "type": "object",
         "required": [
-          "posting_url",
+          "id",
+          "url",
+          "status",
           "company",
           "role",
           "location",
           "work_mode",
-          "job_description"
+          "job_description",
+          "missing",
+          "description_quality"
         ],
-        "title": "PreviewResponse",
-        "description": "What the page told us. Any field can be null: the form shows what was found and the user\nfills in the rest."
+        "title": "PostingResponse",
+        "description": "An import. While it's pending, ask again; once ready, any field can still be null: the\nform shows what was found and the user fills in the rest."
       },
       "RegisterRequest": {
         "properties": {

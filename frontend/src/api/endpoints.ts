@@ -15,7 +15,7 @@ export type StageChange = S['StageChangeResponse']
 export type Note = S['NoteResponse']
 export type CalendarEvent = S['EventResponse']
 export type UpcomingEvent = S['UpcomingEventResponse']
-export type Preview = S['PreviewResponse']
+export type Posting = S['PostingResponse']
 export type Session = S['SessionResponse']
 export type Stage = S['MoveStageRequest']['stage']
 export type Sort = 'applied' | 'company' | 'activity'
@@ -99,7 +99,12 @@ export const applications = {
   correctDate: (changeId: number, happened_on: string) =>
     request<StageChange>('PATCH', `/stage-changes/${changeId}`, { happened_on }),
   bulk: (body: S['BulkRequest']) => request<S['BulkResponse']>('POST', '/applications/bulk', body),
-  preview: (url: string) => request<Preview>('POST', '/postings/preview', { url }),
+}
+
+// imports of a posting link: start one, then ask for it until it's no longer pending
+export const postings = {
+  start: (url: string) => request<Posting>('POST', '/postings', { url }),
+  get: (id: number) => request<Posting>('GET', `/postings/${id}`),
 }
 
 // notes and events

@@ -5,22 +5,14 @@ source. Otherwise the page's Open Graph tags and <title> give at least a role an
 """
 
 import json
-from dataclasses import dataclass
 from html import unescape
 from html.parser import HTMLParser
 from typing import Any
 
+from app.postings.schemas import ExtractedPosting
+
 # The database's limits (applications table).
 MAX = {"company": 120, "role": 200, "location": 120, "description": 50_000}
-
-
-@dataclass(frozen=True)
-class Posting:
-    company: str | None
-    role: str | None
-    location: str | None
-    work_mode: str | None
-    description: str | None
 
 
 class _PageParser(HTMLParser):
@@ -129,7 +121,7 @@ def _location(job: dict[str, Any]) -> str | None:
     return ", ".join(p for p in parts if isinstance(p, str) and p.strip()) or None
 
 
-def extract(html: str) -> Posting:
+def extract(html: str) -> ExtractedPosting:
     page = _PageParser()
     page.feed(html)
 
@@ -145,22 +137,24 @@ def extract(html: str) -> Posting:
     if job:
         location_type = str(job.get("jobLocationType", "")).upper()
         description = job.get("description")
-        return Posting(
+        return ExtractedPosting(
+            source="job_posting",
             company=_clean(_name(job.get("hiringOrganization")), "company"),
             role=_clean(job.get("title"), "role"),
             location=_clean(_location(job), "location"),
             work_mode="remote" if "TELECOMMUTE" in location_type else None,
-            description=_clean(html_to_text(description), "description")
+            job_description=_clean(html_to_text(description), "description")
             if isinstance(description, str)
             else None,
         )
 
-    return Posting(
+    return ExtractedPosting(
+        source="page_tags",
         company=_clean(page.meta.get("og:site_name"), "company"),
         role=_clean(page.meta.get("og:title") or page.title, "role"),
         location=None,
         work_mode=None,
-        description=_clean(
+        job_description=_clean(
             page.meta.get("og:description") or page.meta.get("description"), "description"
         ),  # fmt: skip
     )
