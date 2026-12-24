@@ -21,7 +21,7 @@ from app.events.routes import router as events_router
 from app.keep_awake import KeepAwake
 from app.migrate import migrate
 from app.notes.routes import router as notes_router
-from app.postings.importer import Importer, agent_from
+from app.postings.importer import Importer, agent_from, browser_from
 from app.postings.routes import router as postings_router
 from app.profile.routes import router as profile_router
 from app.searches.routes import router as searches_router
@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with psycopg.connect(database_url) as conn:  # commits on success
             demo_service.ensure_demo_account(conn)
     app.state.pool = open_pool(database_url)
-    app.state.importer = Importer(app.state.pool, agent_from(settings))
+    app.state.importer = Importer(app.state.pool, agent_from(settings), browser_from(settings))
     app.state.worker = None
     if settings.worker_in_api:
         app.state.worker = BackgroundWorker(database_url, sender_from(settings))

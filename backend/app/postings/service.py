@@ -16,7 +16,7 @@ from app.postings.schemas import DescriptionQuality, DetailField, ExtractedPosti
 Conn = Connection[TupleRow]
 
 # An import still pending after this was lost, e.g. the API restarted while reading the page.
-IMPORT_TIMEOUT = timedelta(minutes=3)
+IMPORT_TIMEOUT = timedelta(minutes=5)
 MAX_PENDING = 5  # per user, so one account can't fill the queue for everyone
 KEPT_FOR = timedelta(days=30)
 # Shorter than this isn't a whole posting: a real one describes the work and the requirements.

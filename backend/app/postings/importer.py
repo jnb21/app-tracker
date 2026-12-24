@@ -1,6 +1,6 @@
 """Helper: reads posting pages in a few background threads, so a slow page never makes a request
 wait or hold a database connection (decision 13). The page's own data comes first; the agent reads
-the page when that isn't enough."""
+the page when that isn't enough, and a browser opens it when a script draws the posting."""
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +12,8 @@ from fastapi import Request
 from app.config import Settings
 from app.db import Pool
 from app.postings import fetcher, service
-from app.postings.agent import STEP_TIMEOUT, PostingAgent
+from app.postings.agent import STEP_TIMEOUT, PostingAgent, Reading
+from app.postings.browser import CloudflareBrowser, RenderError
 from app.postings.extract import extract
 from app.postings.schemas import ExtractedPosting, Failure
 
@@ -22,9 +23,12 @@ THREADS = 4
 
 
 class Importer:
-    def __init__(self, pool: Pool, agent: PostingAgent | None) -> None:
+    def __init__(
+        self, pool: Pool, agent: PostingAgent | None, browser: CloudflareBrowser | None
+    ) -> None:
         self.pool = pool
         self.agent = agent  # null without an API key: imports then use the page's own data only
+        self.browser = browser  # null without a token: empty pages then stay unreadable
         self.executor = ThreadPoolExecutor(THREADS, thread_name_prefix="importer")
 
     def submit(self, posting_id: int, url: str) -> None:
@@ -67,6 +71,8 @@ class Importer:
             return found
 
         reading = self.agent.read(url, html)
+        if reading.outcome == "unreadable" and self.browser is not None:
+            found, reading = self.read_in_browser(self.agent, self.browser, url, found, reading)
         with self.pool.connection() as conn:
             service.record_usage(conn, posting_id, reading.input_tokens, reading.output_tokens)
         if reading.outcome == "posting" and reading.posting is not None:
@@ -76,6 +82,30 @@ class Importer:
             return found
         # Not found's tags: on an empty page they hold the site's slogan, not the job.
         return reading.posting
+
+    @staticmethod
+    def read_in_browser(
+        agent: PostingAgent,
+        browser: CloudflareBrowser,
+        url: str,
+        found: ExtractedPosting,
+        first: Reading,
+    ) -> tuple[ExtractedPosting, Reading]:
+        """A second try at a page that was empty, once its scripts have run. Only for a page we
+        were allowed to fetch: the browser is never a way around a refusal."""
+        try:
+            html = browser.render(url)
+        except RenderError as e:
+            logger.warning("The browser couldn't open a page: %s", e)
+            return found, first
+        rendered = extract(html)
+        if service.needs_agent(rendered):
+            second = agent.read(url, html)
+        else:  # the script also added the page's JobPosting data: free and exact
+            second = Reading("posting", rendered)
+        second.input_tokens += first.input_tokens
+        second.output_tokens += first.output_tokens
+        return rendered, second
 
     def fail(self, posting_id: int, failure: Failure) -> None:
         with self.pool.connection() as conn:
@@ -93,6 +123,14 @@ def agent_from(settings: Settings) -> PostingAgent | None:
         api_key=settings.anthropic_api_key.get_secret_value(), timeout=STEP_TIMEOUT, max_retries=1
     )
     return PostingAgent(client, settings.agent_model)
+
+
+def browser_from(settings: Settings) -> CloudflareBrowser | None:
+    if not settings.cloudflare_account_id or not settings.cloudflare_api_token:
+        return None
+    return CloudflareBrowser(
+        settings.cloudflare_account_id, settings.cloudflare_api_token.get_secret_value()
+    )
 
 
 def get_importer(request: Request) -> Importer:

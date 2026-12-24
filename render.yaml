@@ -35,6 +35,10 @@ services:
         sync: false
       - key: APPTRACKER_ANTHROPIC_API_KEY # optional: the agent that reads postings
         sync: false
+      - key: APPTRACKER_CLOUDFLARE_ACCOUNT_ID # optional: the agent's browser
+        sync: false
+      - key: APPTRACKER_CLOUDFLARE_API_TOKEN
+        sync: false
 
   # The frontend: built files on Render's CDN. /api/* is passed to the API, so the browser sees
   # one site (the session cookie and the Origin check need that).

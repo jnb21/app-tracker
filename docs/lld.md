@@ -66,7 +66,7 @@ backend/app/
 ├── keep_awake.py      ✅ calls the API's own address so a free host doesn't put it to sleep
 ├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
 ├── migrate.py         ✅ migration runner (checksums, advisory lock)
-├── migrations/        ✅ 001–013
+├── migrations/        ✅ 001–014
 ├── auth/              ✅ accounts and sessions
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + passwords.py     helper: Argon2id, the rules for new passwords
@@ -91,7 +91,10 @@ backend/app/
     ├── routes.py  schemas.py  service.py  repository.py  models.py
     ├── + importer.py      helper: reads pages in background threads, then stores the result
     ├── + fetcher.py       helper: fetches a page safely (public addresses only, time and size limits)
-    └── + extract.py       helper: reads the fields from the HTML, without AI
+    ├── + extract.py       helper: reads the fields from the HTML, without AI
+    ├── + page.py          helper: a page as numbered lines, for the agent
+    ├── + agent.py         helper: Claude finds the posting on the page, and its answer is checked
+    └── + browser.py       helper: opens a page drawn by a script in Cloudflare's browser
 ```
 
 Each folder holds the standard files it needs (`email/` has no routes yet). `+` marks a feature's helper modules.
@@ -219,6 +222,7 @@ sequenceDiagram
         opt the page's own data isn't enough, and no limit is reached
             A->>C: the link, then the page as numbered lines
             C-->>A: another page to read, or the fields and the description's line numbers
+            Note over A,C: page empty? opened in Cloudflare's browser, then read again
             A->>A: keep only what the pages say, copy the lines
         end
         A->>D: ready + the fields found, or failed
@@ -318,7 +322,7 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> pending: link submitted
     pending --> ready: page read (some fields can still be missing)
-    pending --> failed: page unavailable, not a job posting, an error, or still pending after 3 minutes
+    pending --> failed: page unavailable, not a job posting, an error, or still pending after 5 minutes
 ```
 
 ## 5. Background jobs (the worker)
@@ -376,3 +380,4 @@ All read by `config.py` with the `APPTRACKER_` prefix.
 | `APPTRACKER_EMAIL_FROM`, `AWS_REGION` | SES | worker |
 | `APPTRACKER_ANTHROPIC_API_KEY` | The agent that reads postings. Optional: without it, the agent is off | ✅ |
 | `APPTRACKER_AGENT_MODEL` | The agent's Claude model (`claude-haiku-5-5`) | ✅ |
+| `APPTRACKER_CLOUDFLARE_ACCOUNT_ID`, `APPTRACKER_CLOUDFLARE_API_TOKEN` | The browser for pages drawn by a script. Optional, and only used with the agent | ✅ |

@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     # are read from the page's own data only.
     anthropic_api_key: SecretStr | None = None
     agent_model: str = "claude-haiku-5-5"
+    # The browser that opens pages drawn by a script (app/postings/browser.py). Needs both, and the
+    # agent; without them such pages are reported as unreadable.
+    cloudflare_account_id: str | None = None
+    cloudflare_api_token: SecretStr | None = None
     # Create the demo account at startup, and refill its sample data when visitors have deleted
     # most of it (app/demo/). Off in tests and by default.
     demo_account: bool = False
