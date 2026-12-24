@@ -18,6 +18,7 @@ from app.demo import service as demo_service
 from app.email.worker import BackgroundWorker, sender_from
 from app.errors import register_error_handlers
 from app.events.routes import router as events_router
+from app.keep_awake import KeepAwake
 from app.migrate import migrate
 from app.notes.routes import router as notes_router
 from app.postings.importer import Importer, agent_from
@@ -29,7 +30,8 @@ from app.searches.routes import router as searches_router
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Runs once at startup (migrate, maybe the demo account, open the pool, start the
-    posting importer, maybe start the worker) and once at shutdown (stop them)."""
+    posting importer, maybe start the worker and the keep-awake calls) and once at shutdown (stop
+    them)."""
     settings = get_settings()
     database_url = str(settings.database_url)
     migrate(database_url)  # refuses to start if a migration fails or was edited
@@ -42,9 +44,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.worker_in_api:
         app.state.worker = BackgroundWorker(database_url, sender_from(settings))
         app.state.worker.start()
+    keep_awake = KeepAwake(settings.keep_awake_url) if settings.keep_awake_url else None
+    if keep_awake:
+        keep_awake.start()
     try:
         yield
     finally:
+        if keep_awake:
+            keep_awake.stop()
         if app.state.worker:
             app.state.worker.stop()
         app.state.importer.stop()  # before the pool: it still has results to store

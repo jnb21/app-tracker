@@ -23,6 +23,8 @@ services:
         sync: false
       - key: APPTRACKER_WORKER_IN_API
         value: "true"
+      - key: APPTRACKER_KEEP_AWAKE_URL # the free plan sleeps after 15 minutes without a request
+        value: https://apptracker-api.onrender.com/api/health
       - key: APPTRACKER_DEMO_ACCOUNT # "Try the demo account" (app/demo/)
         value: "true"
       - key: APPTRACKER_EMAIL_SENDER
