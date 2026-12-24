@@ -526,6 +526,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{application_id}/key-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Key Points
+         * @description The key points of the job description. The first call starts finding them: call again while
+         *     it's pending. Calling twice never starts them twice.
+         */
+        post: operations["open_key_points_api_applications__application_id__key_points_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/notes": {
         parameters: {
             query?: never;
@@ -945,6 +966,29 @@ export interface components {
         ImportRequest: {
             /** Url */
             url: string;
+        };
+        /** KeyPointsResponse */
+        KeyPointsResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "ready" | "unavailable";
+            /**
+             * Requirements
+             * @default []
+             */
+            requirements: string[];
+            /**
+             * Nice To Have
+             * @default []
+             */
+            nice_to_have: string[];
+            /**
+             * Responsibilities
+             * @default []
+             */
+            responsibilities: string[];
         };
         /** LoginRequest */
         LoginRequest: {
@@ -2340,6 +2384,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_key_points_api_applications__application_id__key_points_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyPointsResponse"];
                 };
             };
             /** @description Validation Error */

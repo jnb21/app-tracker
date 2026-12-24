@@ -231,3 +231,17 @@ Architecture decisions for the rebuild: what was chosen, why, and what was given
 - **Why hosted:** Chromium needs more memory than Render's free plan has, and it would run strangers' code next to our database. Cloudflare already runs our DNS, the free plan gives 10 minutes of browser time a day, and it's one HTTP request, so there's no package to install.
 - **When:** only if we could fetch the page and the agent found it empty. A page that refused us is never retried this way. The browser says it's a bot, and a refusal is final.
 - **What it costs:** another provider sees those links, and the free plan takes one request every 10 seconds. Past a limit, the user is asked to paste the description.
+
+## 14. Key points instead of the whole job description
+
+**Chosen:** an opened application shows short lists (requirements, nice to have, what you would do). The full description stays hidden until the user clicks "Show full description".
+
+- **Claude quotes, our code checks.** Each point must be a passage of the description, word for word, or it's dropped. A requirement can't be invented or reworded.
+- **Found when an application is first opened,** not when it's saved. Older applications get them too, and nothing is spent on those nobody opens. They're kept until the description changes.
+- **In background threads of the API,** like imports (decision 13): no request or database connection waits for Claude.
+- **Limits:** 100 a day per user, 20 for the demo account, 3,000 per 30 days for everyone. A description costs about $0.0005 with Claude Haiku 5.5.
+- **Never in the way:** without a key, past a limit or after a failure, the panel says there are no key points, and the full description is still one click away.
+
+**Why quotes and not a summary:** a summary reads better, but the user could prepare for an interview on something the posting never said, and we couldn't check it.
+
+**Given up:** points can be a little long, since they keep the posting's own words.

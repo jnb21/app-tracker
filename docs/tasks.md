@@ -99,9 +99,10 @@ The roadmap: the old job-tracker's features (the inventory in [`purpose.md`](pur
 | ✅ | Phase 1, no AI: `postings` table, background imports, validated schema, warning when the description is missing or only a summary |
 | 🔄 | Phase 2: the agent, with our fetcher as its only tool |
 | 🔄 | Phase 3: the browser for pages drawn by a script; test 10–15 real links, then add search if it helps |
+| 🔄 | Key points of a description, with the full text behind a button (decision 14) |
 | | Phase 4: RAG, embeddings and semantic search over the descriptions |
 | | Phase 5: the read-only chatbot |
 
 ## Later (purpose §4)
 
-Company logos · drafts of unfinished applications · moving an application to another term · Google sign-in · key points of a posting · resume and cover letter per application · salary · CSV export and import · calendar export (`.ics`) · the full-time version · the future app.
+Company logos · drafts of unfinished applications · moving an application to another term · Google sign-in · resume and cover letter per application · salary · CSV export and import · calendar export (`.ics`) · the full-time version · the future app.

@@ -22,13 +22,13 @@ from pydantic import BaseModel, Field, ValidationError
 from app.postings import fetcher
 from app.postings.page import MAX_CHARACTERS, Line, read_lines, read_links
 from app.postings.schemas import ExtractedPosting
+from app.text import words
 
 logger = logging.getLogger(__name__)
 
 MAX_STEPS = 5  # answers from Claude, the final one included
 MAX_PAGES = 3
 MAX_SECONDS = 60  # no new step after this
-STEP_TIMEOUT = 30
 MAX_TOKENS = 8_000
 
 SYSTEM = """\
@@ -247,11 +247,6 @@ def check(answer: Answer, lines: list[Line]) -> ExtractedPosting:
         work_mode=answer.work_mode if line is not None and 1 <= line <= len(lines) else None,
         job_description=copy_lines(answer.description_lines, lines),
     )
-
-
-def words(text: str) -> str:
-    """Lowercase words only, so punctuation and spacing don't matter when comparing."""
-    return " ".join(re.findall(r"\w+", text.casefold()))
 
 
 def copy_lines(ranges: list[LineRange], lines: list[Line]) -> str | None:

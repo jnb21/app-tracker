@@ -82,6 +82,38 @@
   overflow-wrap: anywhere;
 }
 
+.key-points h4 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.key-points ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5, 20px);
+  font-size: var(--text-sm);
+  list-style: disc;
+}
+
+/* A point can start partway through a sentence. */
+.key-points li::first-letter {
+  text-transform: uppercase;
+}
+
+.key-points-status {
+  font-size: var(--text-sm);
+}
+
+.key-points-status:empty {
+  display: none;
+}
+
+.description-toggle {
+  justify-self: start;
+}
+
 .description {
   max-height: 240px;
   overflow-y: auto;
@@ -90,6 +122,10 @@
   background: var(--surface-muted);
   font-size: var(--text-sm);
   white-space: pre-wrap;
+}
+
+.description[hidden] {
+  display: none;
 }
 
 .stack {

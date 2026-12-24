@@ -91,7 +91,7 @@ Every feature of the current app, with its decision for the rebuild.
 |---|---|---|
 | Autofill the form from a job link | Keep | Core job 1. |
 | Save the job description text | Keep | Postings disappear. It's cheap and also feeds the AI features later. |
-| Key points of a posting | Later | Valuable, but costs API credit. |
+| Key points of a posting | Keep | Shorter than the whole description. About $0.0005 each (decision 14). |
 | Ask assistant (questions over saved postings) | Later | It's the most complex part: a separate service, embeddings, pgvector. |
 
 ### Extras

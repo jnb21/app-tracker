@@ -6,13 +6,13 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import cast
 
-import anthropic
 from fastapi import Request
 
+from app.claude import client_from
 from app.config import Settings
 from app.db import Pool
 from app.postings import fetcher, service
-from app.postings.agent import STEP_TIMEOUT, PostingAgent, Reading
+from app.postings.agent import PostingAgent, Reading
 from app.postings.browser import CloudflareBrowser, RenderError
 from app.postings.extract import extract
 from app.postings.schemas import ExtractedPosting, Failure
@@ -117,12 +117,8 @@ class Importer:
 
 
 def agent_from(settings: Settings) -> PostingAgent | None:
-    if not settings.anthropic_api_key:
-        return None
-    client = anthropic.Anthropic(
-        api_key=settings.anthropic_api_key.get_secret_value(), timeout=STEP_TIMEOUT, max_retries=1
-    )
-    return PostingAgent(client, settings.agent_model)
+    client = client_from(settings)
+    return PostingAgent(client, settings.agent_model) if client else None
 
 
 def browser_from(settings: Settings) -> CloudflareBrowser | None:

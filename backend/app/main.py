@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from app.applications.routes import router as applications_router
 from app.auth.dependencies import check_origin
 from app.auth.routes import router as auth_router
+from app.claude import client_from
 from app.config import get_settings
 from app.db import Pool, get_pool, open_pool
 from app.demo import service as demo_service
@@ -19,6 +20,9 @@ from app.email.worker import BackgroundWorker, sender_from
 from app.errors import register_error_handlers
 from app.events.routes import router as events_router
 from app.keep_awake import KeepAwake
+from app.keypoints.reader import KeyPointsReader
+from app.keypoints.routes import router as key_points_router
+from app.keypoints.runner import KeyPointsRunner
 from app.migrate import migrate
 from app.notes.routes import router as notes_router
 from app.postings.importer import Importer, agent_from, browser_from
@@ -40,6 +44,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             demo_service.ensure_demo_account(conn)
     app.state.pool = open_pool(database_url)
     app.state.importer = Importer(app.state.pool, agent_from(settings), browser_from(settings))
+    claude = client_from(settings)
+    app.state.key_points = KeyPointsRunner(
+        app.state.pool, KeyPointsReader(claude, settings.agent_model) if claude else None
+    )
     app.state.worker = None
     if settings.worker_in_api:
         app.state.worker = BackgroundWorker(database_url, sender_from(settings))
@@ -54,7 +62,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             keep_awake.stop()
         if app.state.worker:
             app.state.worker.stop()
-        app.state.importer.stop()  # before the pool: it still has results to store
+        app.state.importer.stop()  # both before the pool: they still have results to store
+        app.state.key_points.stop()
         app.state.pool.close()
 
 
@@ -65,6 +74,7 @@ app.include_router(auth_router)
 app.include_router(searches_router)
 app.include_router(profile_router)
 app.include_router(applications_router)
+app.include_router(key_points_router)
 app.include_router(notes_router)
 app.include_router(postings_router)
 app.include_router(events_router)

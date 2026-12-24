@@ -559,6 +559,36 @@ CREATE INDEX postings_agent ON postings (agent_started_at) WHERE agent_started_a
 
 **Kept for:** 30 days, long enough to see which sites fail.
 
+## 13. key_points
+
+**What it's for:** the short version of an application's job description (decision 14), found the first time the application is opened.
+
+```sql
+CREATE TABLE key_points (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    application_id   bigint      NOT NULL REFERENCES applications (id) ON DELETE CASCADE,
+    user_id          bigint      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    description_hash bytea       NOT NULL CHECK (length(description_hash) = 32),
+    status           text        NOT NULL DEFAULT 'pending'
+                                 CHECK (status IN ('pending', 'ready', 'failed')),
+    requirements     text[]      NOT NULL DEFAULT '{}',
+    nice_to_have     text[]      NOT NULL DEFAULT '{}',
+    responsibilities text[]      NOT NULL DEFAULT '{}',
+    input_tokens     integer     CHECK (input_tokens >= 0),
+    output_tokens    integer     CHECK (output_tokens >= 0),
+    started_at       timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (application_id, description_hash)
+);
+
+CREATE INDEX key_points_user    ON key_points (user_id, started_at);
+CREATE INDEX key_points_started ON key_points (started_at);
+```
+
+**Column notes:**
+- **`description_hash`:** the SHA-256 of the description that was read. An edited description has another hash, so its old key points are never shown.
+- **`status`:** a run still `pending` after 2 minutes was lost, and a `failed` one is tried again when the application is opened an hour later or more.
+- **`started_at`:** the limits count the runs.
+
 ## Housekeeping (worker, hourly)
 
 | Table | Deletes |
@@ -570,3 +600,4 @@ CREATE INDEX postings_agent ON postings (agent_started_at) WHERE agent_started_a
 | `applications` | Rows soft-deleted more than 30 days ago (cascades to notes, events, history, reminders) |
 | `email_outbox` | Sent rows older than 30 days, failed rows older than 90 days |
 | `postings` | Imports older than 30 days |
+| `key_points` | Those of a description that has changed, after 30 days |
