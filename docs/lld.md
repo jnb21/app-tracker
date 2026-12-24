@@ -69,7 +69,7 @@ backend/app/
 ├── keep_awake.py      ✅ calls the API's own address so a free host doesn't put it to sleep
 ├── errors.py          ✅ ApiError and the error handlers: {"error": {"code", "message"}}
 ├── migrate.py         ✅ migration runner (checksums, advisory lock)
-├── migrations/        ✅ 001–016
+├── migrations/        ✅ 001–017
 ├── auth/              ✅ accounts and sessions
 │   ├── routes.py  schemas.py  service.py  repository.py  models.py
 │   ├── + passwords.py     helper: Argon2id, the rules for new passwords
@@ -145,10 +145,9 @@ All under `/api`. Requests that change data need our `Origin` (decision 4). Erro
 | GET | `/searches/{id}/summary` | Count per stage, plus "needs attention" | ✅ |
 | POST | `/searches/{id}/applications` | Create (with the duplicate warning) and the first history row | ✅ |
 | GET | `/searches/{id}/applications` | One filtered, sorted page (`stage`, `q`, `sort`, `cursor`, `limit`) | ✅ |
-| GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (soft, with undo) | ✅ |
+| GET, PATCH, DELETE | `/applications/{id}` | Detail (includes the job description) / edit / delete (for good; the page confirms first) | ✅ |
 | POST | `/applications/{id}/key-points` | The key points of its job description. The first call starts finding them; call again while `pending` | ✅ |
 | GET | `/job-descriptions/search?q=…&search_id=…` | The closest job descriptions, by meaning and exact words, with their best passages. The best ones, not all of them | ✅ |
-| POST | `/applications/{id}/restore` | Undo a delete | ✅ |
 | POST | `/applications/{id}/stage` | Move to a stage, recorded in the history | ✅ |
 | POST | `/applications/{id}/stage/undo` | Undo the last move, within 10 minutes of it | ✅ |
 | POST | `/applications/bulk` | Change the stage of, or delete, several at once | ✅ |
@@ -345,7 +344,7 @@ One process, `python -m app.email.worker`, the same codebase and image as the AP
 | --- | --- | --- |
 | Queue reminders | every ~5 s | Due `pending` reminders → outbox emails (§3) |
 | Send emails | every ~5 s | Due `pending` outbox rows → SES, with retries |
-| Housekeeping | hourly | The deletions listed in data-model.md: expired sessions and tokens, old rate-limit rows, soft-deleted applications after 30 days, accounts 7 days after a deletion request, old outbox rows, imports after 30 days |
+| Housekeeping | hourly | The deletions listed in data-model.md: expired sessions and tokens, old rate-limit rows, applications left in the trash of an earlier version, accounts 7 days after a deletion request, old outbox rows, imports after 30 days |
 | Follow-ups | daily (later) | Full-time searches: "no response in 30 days" emails |
 
 ## 6. Error codes

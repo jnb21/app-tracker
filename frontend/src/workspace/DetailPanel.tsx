@@ -1,7 +1,8 @@
 import { ExternalLink, Trash2, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { messageOf } from '../api/client'
 import { applications, type Stage } from '../api/endpoints'
+import { ConfirmDelete } from '../components/ConfirmDelete'
 import { StageTag } from '../components/StageTag'
 import { ErrorState, Loading } from '../components/States'
 import { useToast } from '../components/Toast'
@@ -25,6 +26,7 @@ export function DetailPanel({
   const toast = useToast()
   const { revision, changed } = useWorkspace()
   const app = useAsync(() => applications.get(applicationId), [applicationId, revision])
+  const [confirming, setConfirming] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
 
   // Opening moves focus to the panel; Escape closes it.
@@ -60,11 +62,9 @@ export function DetailPanel({
       await applications.remove(applicationId)
       changed()
       onClose()
-      toast(`Deleted ${name}`, {
-        label: 'Undo',
-        run: () => void applications.restore(applicationId).then(changed),
-      })
+      toast(`Deleted ${name}`)
     } catch (error) {
+      setConfirming(false)
       toast(messageOf(error))
     }
   }
@@ -84,7 +84,7 @@ export function DetailPanel({
           <button
             type="button"
             className="btn btn-ghost btn-icon"
-            onClick={() => void remove()}
+            onClick={() => setConfirming(true)}
             aria-label="Delete this application"
             title="Delete"
           >
@@ -92,6 +92,14 @@ export function DetailPanel({
           </button>
         )}
       </div>
+      <ConfirmDelete
+        open={confirming}
+        title={`Delete ${app.data?.company ?? 'this application'}?`}
+        onConfirm={remove}
+        onClose={() => setConfirming(false)}
+      >
+        <p>The application, its notes, events and history will be deleted. This can’t be undone.</p>
+      </ConfirmDelete>
       {app.error && <ErrorState message={app.error} retry={app.reload} />}
       {!app.data && !app.error && <Loading />}
       {app.data && (

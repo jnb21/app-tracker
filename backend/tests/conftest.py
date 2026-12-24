@@ -49,7 +49,7 @@ get_settings.cache_clear()
 DATA_TABLES = (
     "users", "sessions", "auth_tokens", "rate_limit_events", "searches", "applications",
     "stage_changes", "notes", "events", "reminders", "email_outbox",
-    "postings", "key_points", "job_indexes", "job_chunks",
+    "postings", "key_points", "key_point_runs", "job_indexes", "job_chunks",
 )  # fmt: skip
 EMPTY_DATA_TABLES = sql.SQL("TRUNCATE {} RESTART IDENTITY CASCADE").format(
     sql.SQL(", ").join(map(sql.Identifier, DATA_TABLES))

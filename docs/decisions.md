@@ -275,3 +275,13 @@ The result is 21 of 22 in first place; exact words alone get about half.
 - This finds the *best* passages, never all of them. "How many jobs ask for Python?" needs SQL.
 - Changing the model means embedding everything again.
 - Descriptions and searches are sent to Cloudflare.
+
+## 16. Deleting an application is immediate, after a confirmation
+
+**Chosen:** a dialog asks first, then the row is deleted with everything about it: notes, events, reminders, history, key points, search passages and vectors.
+
+**Why:** one simple rule, with nothing hidden left behind, and nothing outdated for the search or the chatbot to find. The database does it alone, in one transaction.
+
+**Before:** the application was hidden for 30 days, with a 6-second Undo and no other way back.
+
+**Given up:** a deletion confirmed by mistake can't be undone. Only a database backup could bring it back.

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { messageOf } from '../api/client'
 import { applications, type ApplicationRow, type Stage } from '../api/endpoints'
+import { ConfirmDelete } from '../components/ConfirmDelete'
 import { StageTag } from '../components/StageTag'
 import { Empty, Initial } from '../components/States'
 import { useToast } from '../components/Toast'
@@ -136,11 +137,12 @@ export function ApplicationList({
   )
 }
 
-/** Move or delete several at once, with an Undo for both. */
+/** Move several at once, with an Undo, or delete them after a confirmation. */
 function BulkBar({ ids, onDone }: { ids: number[]; onDone: () => void }) {
   const toast = useToast()
   const { changed } = useWorkspace()
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const count = `${ids.length} application${ids.length === 1 ? '' : 's'}`
 
   async function run(action: 'move' | 'delete', stage?: Stage) {
@@ -149,25 +151,19 @@ function BulkBar({ ids, onDone }: { ids: number[]; onDone: () => void }) {
       const { changed: n } = await applications.bulk({ ids, action, stage })
       changed()
       onDone()
-      toast(
-        action === 'delete'
-          ? `Deleted ${count}`
-          : `Moved ${n} to ${STAGES.find((s) => s.id === stage)?.label}`,
-        {
+      if (action === 'delete') toast(`Deleted ${count}`)
+      else
+        toast(`Moved ${n} to ${STAGES.find((s) => s.id === stage)?.label}`, {
           label: 'Undo',
           run: () =>
-            void Promise.all(
-              ids.map((id) =>
-                (action === 'delete' ? applications.restore(id) : applications.undoMove(id)).catch(
-                  () => null,
-                ),
-              ),
-            ).then(changed),
-        },
-      )
+            void Promise.all(ids.map((id) => applications.undoMove(id).catch(() => null))).then(
+              changed,
+            ),
+        })
     } catch (error) {
       toast(messageOf(error))
     } finally {
+      setConfirming(false)
       setBusy(false)
     }
   }
@@ -195,13 +191,21 @@ function BulkBar({ ids, onDone }: { ids: number[]; onDone: () => void }) {
         type="button"
         className="btn btn-danger"
         disabled={busy}
-        onClick={() => void run('delete')}
+        onClick={() => setConfirming(true)}
       >
         Delete
       </button>
       <button type="button" className="btn btn-ghost" onClick={onDone}>
         Clear
       </button>
+      <ConfirmDelete
+        open={confirming}
+        title={`Delete ${count}?`}
+        onConfirm={() => run('delete')}
+        onClose={() => setConfirming(false)}
+      >
+        <p>Their notes, events and history will be deleted too. This can’t be undone.</p>
+      </ConfirmDelete>
     </div>
   )
 }

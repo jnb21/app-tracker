@@ -100,7 +100,6 @@ export const applications = {
   update: (id: number, body: ApplicationChanges) =>
     request<Application>('PATCH', `/applications/${id}`, body),
   remove: (id: number) => request<void>('DELETE', `/applications/${id}`),
-  restore: (id: number) => request<Application>('POST', `/applications/${id}/restore`),
   move: (id: number, stage: Stage, happened_on?: string) =>
     request<Application>('POST', `/applications/${id}/stage`, { stage, happened_on }),
   undoMove: (id: number) => request<Application>('POST', `/applications/${id}/stage/undo`),

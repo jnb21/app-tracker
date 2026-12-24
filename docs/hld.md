@@ -64,7 +64,7 @@ flowchart TB
 | **Caddy** | HTTPS certificates, serves the built frontend, sends `/api/*` to the API, security headers | API | To adapt from the old app |
 | **API** | Every user request: accounts, searches, applications, notes, events | Postgres | **Built:** accounts, tracker, notes, events, autofill (steps 5–8) |
 | **Worker** | Turns due reminders into emails, sends the outbox through SES, hourly housekeeping | Postgres, SES | **Built:** reminders, sending (console sender), housekeeping. SES in step 11 |
-| **Postgres** | All data. Migrations run at API startup | — | **Built**: 16 migrations |
+| **Postgres** | All data. Migrations run at API startup | — | **Built**: 17 migrations |
 | **Agent** | Reads postings the page's own data doesn't cover; later, the read-only chatbot (decision 13) | Claude's API and job sites. Never the database: its answer is checked by the API, which it runs inside | **Built:** reading postings. The chatbot is later |
 | **S3** | Nightly `pg_dump` backups | — | To adapt from the old app |
 

@@ -36,7 +36,7 @@ def count_runs(conn: Conn, user_id: int) -> tuple[int, int]:
         """
         SELECT count(*) FILTER (WHERE user_id = %s AND started_at > now() - interval '24 hours'),
                count(*)
-        FROM key_points WHERE started_at > now() - interval '30 days'
+        FROM key_point_runs WHERE started_at > now() - interval '30 days'
         """,
         (user_id,),
     ).fetchone()
@@ -46,6 +46,7 @@ def count_runs(conn: Conn, user_id: int) -> tuple[int, int]:
 
 def start(conn: Conn, user_id: int, application_id: int, description_hash: bytes) -> KeyPoints:
     """A new run, or another try at one that failed."""
+    conn.execute("INSERT INTO key_point_runs (user_id) VALUES (%s)", (user_id,))
     query = sql.SQL(
         """
         INSERT INTO key_points (user_id, application_id, description_hash) VALUES (%s, %s, %s)
@@ -81,7 +82,7 @@ def finish(
 
 
 def delete_replaced(conn: Conn, older_than: timedelta) -> int:
-    """Those of a description that has changed since, once they no longer count for the limits."""
+    """Those of a description that has changed since."""
     return conn.execute(
         """
         DELETE FROM key_points old USING key_points newer
@@ -89,4 +90,10 @@ def delete_replaced(conn: Conn, older_than: timedelta) -> int:
           AND old.started_at < now() - %s
         """,
         (older_than,),
+    ).rowcount
+
+
+def delete_old_runs(conn: Conn, older_than: timedelta) -> int:
+    return conn.execute(
+        "DELETE FROM key_point_runs WHERE started_at < now() - %s", (older_than,)
     ).rowcount
